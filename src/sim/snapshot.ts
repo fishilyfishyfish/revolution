@@ -10,7 +10,7 @@ export interface Snapshot {
   cfg: Config; tick: number; rng: number[];
   terrain: Uint8Array; dom: Uint8Array; zone: Uint8Array; sunMul: Float32Array; devast: Uint16Array; pathogen: Float32Array;
   plants: Float64Array[]; soil: Float64Array; corpse: Float64Array;
-  indNum: Float64Array; indGenome: Float32Array; indMem?: Float32Array; indLearn?: Float64Array; indWater?: Float64Array; cover?: Uint8Array; nInd: number;
+  indNum: Float64Array; indGenome: Float32Array; indMem?: Float32Array; indLearn?: Float64Array; indWater?: Float64Array; indAir?: Uint8Array; cover?: Uint8Array; nInd: number;
   lineage: ReturnType<Lineage['pack']>;
   env: { strain: number; sunG: number; meanTempG: number; seasonAmpG: number; seasonPeriodG: number; climShift: number; climTarget: number; climRate: number };
   ledger: { cumIn: number; cumOut: number; cumCosts: number[]; cnt: World['cnt'] };
@@ -25,12 +25,13 @@ export function serialize(w: World): Snapshot {
   const n = w.inds.length;
   const num = new Float64Array(n * NF), gen = new Float32Array(n * G), mem = new Float32Array(n * NH);
   const learn = w.cfg.learnRate > 0 ? new Float64Array(n * LS) : null;
-  const water = w.cfg.thirstRate > 0 ? new Float64Array(n) : null; // 갈증 옵션의 수분 // 학습을 켠 월드만 저장(Float64: 이어 돌려도 같은 결과)
+  const water = w.cfg.thirstRate > 0 ? new Float64Array(n) : null;
+  const air = new Uint8Array(n); // 공중 상태(다음 틱 공격 판정에 쓰이므로 저장) // 갈증 옵션의 수분 // 학습을 켠 월드만 저장(Float64: 이어 돌려도 같은 결과)
   w.inds.forEach((i, k) => {
     const o = k * NF;
     num[o] = i.id; num[o + 1] = i.x; num[o + 2] = i.y; num[o + 3] = i.a; num[o + 4] = i.v; num[o + 5] = i.reserve;
     num[o + 6] = i.structE; num[o + 7] = i.age; num[o + 8] = i.species; num[o + 9] = i.speciesB; num[o + 10] = i.inf; num[o + 11] = i.birth; num[o + 12] = i.rec; num[o + 13] = i.hurt;
-    gen.set(i.genome, k * G); mem.set(i.mem, k * NH); if (water) water[k] = i.water;
+    gen.set(i.genome, k * G); mem.set(i.mem, k * NH); if (water) water[k] = i.water; air[k] = i.air ? 1 : 0;
     if (learn && i.lw && i.le) { const q = k * LS; learn.set(i.lw, q); learn.set(i.le, q + LL); learn[q + 2 * LL] = i.lbase; learn[q + 2 * LL + 1] = i.lscale; learn[q + 2 * LL + 2] = i.lastRes; learn[q + 2 * LL + 3] = i.birthSpent; learn[q + 2 * LL + 4] = 1; }
   });
   const packSp = (a: SpeciesRec[]) => a.map((s) => ({ ...s, centroid: s.centroid ? s.centroid.slice() : null }));
@@ -39,7 +40,7 @@ export function serialize(w: World): Snapshot {
     terrain: w.terrain.slice(), dom: w.dom.slice(), zone: w.zone.slice(), sunMul: w.sunMul.slice(),
     devast: w.devast.slice(), pathogen: w.pathogen.slice(),
     plants: w.plants.map((p) => p.slice()), soil: w.soil.slice(), corpse: w.corpse.slice(),
-    indNum: num, indGenome: gen, indMem: mem, ...(learn ? { indLearn: learn } : {}), ...(water ? { indWater: water } : {}), ...(w.cfg.coverFrac > 0 ? { cover: w.cover.slice() } : {}), nInd: n, lineage: w.lineage.pack(),
+    indNum: num, indGenome: gen, indMem: mem, ...(learn ? { indLearn: learn } : {}), ...(water ? { indWater: water } : {}), indAir: air, ...(w.cfg.coverFrac > 0 ? { cover: w.cover.slice() } : {}), nInd: n, lineage: w.lineage.pack(),
     env: { strain: w.strain, sunG: w.sunG, meanTempG: w.meanTempG, seasonAmpG: w.seasonAmpG, seasonPeriodG: w.seasonPeriodG, climShift: w.climShift, climTarget: w.climTarget, climRate: w.climRate },
     ledger: { cumIn: w.cumIn, cumOut: w.cumOut, cumCosts: Array.from(w.cumCosts), cnt: { ...w.cnt } },
     spA: packSp(w.spA), nextSpA: w.nextSpA, spB: packSp(w.spB), nextSpB: w.nextSpB,
@@ -90,6 +91,7 @@ export function deserialize(s: Snapshot): World {
     i.genome = s.indGenome.slice(k * G, (k + 1) * G);
     if (s.indMem && s.indMem.length === s.nInd * NH) i.mem.set(s.indMem.subarray(k * NH, (k + 1) * NH));
     if (s.indWater && s.indWater.length === s.nInd) i.water = s.indWater[k];
+    if (s.indAir && s.indAir.length === s.nInd) i.air = s.indAir[k] === 1;
     if (s.indLearn && s.indLearn.length === s.nInd * LS && s.indLearn[k * LS + 2 * LL + 4] === 1) { const q = k * LS; i.lw = Float32Array.from(s.indLearn.subarray(q, q + LL)); i.le = Float32Array.from(s.indLearn.subarray(q + LL, q + 2 * LL)); i.lbase = s.indLearn[q + 2 * LL]; i.lscale = s.indLearn[q + 2 * LL + 1]; i.lastRes = s.indLearn[q + 2 * LL + 2]; i.birthSpent = s.indLearn[q + 2 * LL + 3]; }
     i.t = new Traits().decode(i.genome, w.cfg);
     i.f = i.structE >= i.t.structE - 1e-9 ? 1 : i.structE / i.t.structE; i.f075 = Math.pow(i.f, 0.75); // 실행 중의 성장 규칙과 똑같이 정리해야 이어 돌린 결과가 같다

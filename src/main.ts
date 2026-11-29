@@ -74,7 +74,7 @@ function toastUnused(msg: string, ms = 2600) {
 }
 $('play').onclick = () => { if (prepMode) { client.send({ t: 'getMap' }); return; } running = !running; client.send({ t: 'run', running }); branch?.run(running); };
 $('step').onclick = () => { client.send({ t: 'step', n: 1 }); };
-const DEF: Record<string, [boolean, number]> = { herb: [true, 300], snail: [false, 200], omni: [false, 100], predator: [false, 25], fish: [false, 250], fishpred: [false, 20] };
+const DEF: Record<string, [boolean, number]> = { herb: [true, 300], snail: [false, 200], bird: [false, 150], omni: [false, 100], predator: [false, 25], fish: [false, 250], fishpred: [false, 20] };
 $('presets').innerHTML = PRESETS.map((p) => `<div class="row"><label style="flex:1 1 auto"><input type="checkbox" data-p="${p.name}" ${DEF[p.name][0] ? 'checked' : ''}/> ${p.icon} ${p.label}</label><input type="number" data-n="${p.name}" value="${DEF[p.name][1]}" min="1" max="800" style="width:70px"/></div>`).join('');
 let prepMode = false;
 function setPrep(on: boolean) {
@@ -273,7 +273,7 @@ function renderLegend() {
   let html = `<div class="lh" role="button" tabindex="0">${legendOpen ? '▾' : '▸'} <b>${title}</b>${speciesMode ? ` · ${rows.length}종 (${rows.length - rows.filter((r) => hidden.has(r.id)).length}개 표시) ${dots}` : ''}</div>`;
   if (legendOpen) {
     if (speciesMode) {
-      html += `<div class="lt"><span class="swrap" data-act="heat" title="종별 밀도를 지도 위에 색으로 표시"><span class="sw${showHeat ? ' on' : ''}"></span> 분포 보기</span> · 모양: ●초식 ◆잡식 ▲육식 · 파란 테두리=수생 · 스위치로 종 켜기/끄기</div>`;
+      html += `<div class="lt"><span class="swrap" data-act="heat" title="종별 밀도를 지도 위에 색으로 표시"><span class="sw${showHeat ? ' on' : ''}"></span> 분포 보기</span> · 모양: ●초식 ◆잡식 ▲육식 · 파란 테두리=수생 · 흰 점선=공중(날기) · 스위치로 종 켜기/끄기</div>`;
       html += rows.length ? rows.map((r) => { const d = describeSp(r); const off = hidden.has(r.id); return `<div class="lr${off ? ' off' : ''}" data-id="${r.id}"><span class="sw${off ? '' : ' on'}"></span><span class="lc${d.aqua ? ' aq' : ''}" style="color:${speciesColor(r.id)}">${d.shape}</span><span><b>${d.text}</b><br><span style="color:var(--muted)">#${r.id} · ${r.count}마리</span></span></div>`; }).join('') : '<div class="lt">표시할 종 없음</div>';
     } else html += `<div class="lt">${mode === 'hue' ? '종을 보려면 🌍 표시 → 개체 색을 "종"으로' : '빨강 낮음 → 초록 높음'}</div>`;
   }

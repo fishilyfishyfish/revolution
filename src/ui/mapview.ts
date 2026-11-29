@@ -62,7 +62,7 @@ export class MapView {
         if (sid >= -1 && o.hidden && o.hidden.has(sid)) continue; // 숨긴 종은 그리지 않는다
         ctx.fillStyle = o.ind === 'hue' ? hsl(a[k + 4], 80, 55) : o.ind === 'speciesA' ? speciesColor(a[k + 5]) : o.ind === 'speciesB' ? speciesColor(a[k + 6])
           : `hsl(${Math.round(a[k + 9] * 120)},80%,50%)`;
-        const cls = a[k + 10] % 10, aqua = a[k + 10] >= 10;
+        const cls = a[k + 10] % 10, aqua = a[k + 10] % 100 >= 10, air = a[k + 10] >= 100;
         ctx.beginPath();
         if (cls === 2) { // 육식: 삼각형 (진행 방향이 뾰족한 쪽)
           const r2 = rad * 1.5; ctx.moveTo(x + Math.cos(ang) * r2, y + Math.sin(ang) * r2);
@@ -71,6 +71,7 @@ export class MapView {
           const r2 = rad * 1.35; ctx.moveTo(x + r2, y); ctx.lineTo(x, y + r2); ctx.lineTo(x - r2, y); ctx.lineTo(x, y - r2); ctx.closePath();
         } else ctx.arc(x, y, rad, 0, 6.2832); // 초식: 원
         ctx.fill();
+        if (air) { ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.4; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.arc(x, y, rad * 2 + 1.5, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]); } // 공중: 흰 점선 테두리
         if (aqua) { ctx.strokeStyle = '#7fd4ff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, rad * 1.7 + 1, 0, 6.2832); ctx.stroke(); } // 수생: 파란 테두리
         ctx.strokeStyle = a[k + 7] ? '#d0f' : 'rgba(0,0,0,.6)'; ctx.lineWidth = a[k + 7] ? 1.6 : 1;
         ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(ang) * rad * 1.7, y + Math.sin(ang) * rad * 1.7); ctx.stroke();

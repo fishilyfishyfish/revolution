@@ -38,6 +38,7 @@ export const STAT_TRAITS: StatTrait[] = [
   { key: 'nodes', name: '뇌 은닉 노드 수', lo: 0, hi: 8, get: (t) => t.nodes },
   { key: 'conns', name: '뇌 활성 연결 수', lo: 0, hi: 208, get: (t) => t.conns },
   { key: 'brain', name: '뇌 가중치 |w| 평균', lo: 0, hi: 3, get: (t, i) => { let s = 0; for (let k = 0; k < NB; k++) s += Math.abs(i.genome[BO + k]); return s / NB; } },
+  { key: 'wing', name: '날개', lo: 0, hi: 1, get: (t) => t.wing },
 ];
 const NBIN = 24;
 

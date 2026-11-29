@@ -10,9 +10,9 @@ export const W1 = 0, B1 = NIN * NH, W2 = B1 + NH, B2 = W2 + NH * NOUT, NB = B2 +
 export const GENE = {
   SIZE: 0, VMAX: 1, VIS: 2, ANG: 3, D0: 4, D1: 5, D2: 6, DM: 7, TOPT: 8, RES: 9,
   THR: 10, GIVE: 11, SEX: 12, MUT: 13, HUE: 14, OSC: 15, AQ: 16, LONG: 17,
-  ARMOR: 18, CLAW: 19, TOXIN: 20, SMELL: 21, HEAR: 22, TWID: 23, INSUL: 24, HIBER: 25, CLUTCH: 26, PICKY: 27, IMM: 28, GUT: 29,
+  ARMOR: 18, CLAW: 19, TOXIN: 20, SMELL: 21, HEAR: 22, TWID: 23, INSUL: 24, HIBER: 25, CLUTCH: 26, PICKY: 27, IMM: 28, GUT: 29, WING: 30,
 } as const;
-export const NT = 30;
+export const NT = 31;
 export const BO = NT;
 // 뇌 구조 마스크(NEAT식 구조 변이용): 연결·은닉 노드마다 켜짐(1)/꺼짐(0). 구조 변이를 끄면 전부 1로 고정된다.
 export const NM = NIN * NH + NH * NOUT + NH;
@@ -26,7 +26,7 @@ export const INPUT_NAMES = ['식물 방향', '식물 거리', '식물 종류', '
   '개체 크기', '개체 색', '개체 유사도', '내 에너지', '기온', '지형', '노이즈', '진동자', '최근 피해', '개체 발톱', '기온 편차', '앞쪽 지형', '개체 속도', '개체 접근', '기억 1', '기억 2', '기억 3', '기억 4', '기억 5', '기억 6', '기억 7', '기억 8'];
 export const OUTPUT_NAMES = ['회전', '가속', '먹기/공격', '번식 시도', '짝짓기 신호', '웅크림(방어)', '휴식', '공격'];
 export const TRAIT_NAMES = ['몸 크기', '최대 속도', '시야 거리', '시야 각도', '식물A 소화', '식물B 소화', '식물C 소화',
-  '고기 소화', '적정 기온', '질병 저항', '번식 임계', '자식 에너지', '유성 성향', '돌연변이율', '색', '진동수', '수생 적응', '수명', '피부/갑옷', '이빨·발톱', '독', '후각', '청각', '기온 허용폭', '단열', '겨울잠', '한배 새끼 수', '짝 까다로움', '면역형', '소화관(섭식 용량)'];
+  '고기 소화', '적정 기온', '질병 저항', '번식 임계', '자식 에너지', '유성 성향', '돌연변이율', '색', '진동수', '수생 적응', '수명', '피부/갑옷', '이빨·발톱', '독', '후각', '청각', '기온 허용폭', '단열', '겨울잠', '한배 새끼 수', '짝 까다로움', '면역형', '소화관(섭식 용량)', '날개'];
 
 const c01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -36,6 +36,7 @@ export class Traits {
   eff = new Float64Array(4); diet = new Float64Array(4);
   tOpt = 0; res = 0; thr = 0; give = 0; sex = 0; mut = 0; hue = 0; osc = 0;
   maxReserve = 0; structE = 0; m075 = 0; basal = 0; visCost = 0; brainCost = 0;
+  wing = 0;
   turnMax = 0; biteCap = 0; attackPow = 0; foodThr = 0;
   nodes = NH; conns = NIN * NH + NH * NOUT; imm = 0; gut = 0; intakeMul = 1; lifespan = 0; armor = 0; claw = 0; toxin = 0; smellR = 0; hearR = 0; tolW = 0; insul = 0; hiber = 0; clutchMax = 1; picky = 0; moveMul = 1; tempLethal = 0; aq = 0; spWater = 0; spLand = 0; cWater = 0; cLand = 0;
 
@@ -84,13 +85,14 @@ export class Traits {
     this.moveMul = 1 + 0.6 * this.armor;
     this.gut = c01(g[GENE.GUT]);              // 이득: 한 입 용량 ×(0.5+2.5·g) / 비용: 기초대사 +cGut·g
     this.intakeMul = 0.5 + 2.5 * this.gut;
+    this.wing = c01(g[GENE.WING]);            // 이득: 날개 ≥ flyMin이면 빨리 움직일 때 공중(물·산 통과, 땅의 공격 회피, 빠름) / 비용: 기초대사 +cWing·w, 공중 이동은 비싸고 무거울수록 더 비쌈, 공중에선 못 먹음
     this.imm = c01(g[GENE.IMM]); // 면역형(MHC 같은 대립유전자): 병원체 균주와 가까울수록 감염되기 쉽다 (빈도 의존)
     const m075 = Math.pow(this.mass, 0.75);
     this.m075 = m075;
     this.maxReserve = cfg.kStore * this.mass;
     this.structE = cfg.kStruct * this.mass;
     this.basal = cfg.cBasal * m075 * (1 + cfg.cRes * this.res) * (1 + cfg.cRepair * (1 - gm)) * (1 + cfg.cLong * lg)
-      * (1 + 0.5 * this.armor) * (1 + 0.3 * this.claw) * (1 + 0.4 * this.toxin) * (1 + 0.3 * tw) * (1 + 0.4 * this.insul) * (1 + 0.15 * this.hiber) * (1 + cfg.cGut * this.gut);
+      * (1 + 0.5 * this.armor) * (1 + 0.3 * this.claw) * (1 + 0.4 * this.toxin) * (1 + 0.3 * tw) * (1 + 0.4 * this.insul) * (1 + 0.15 * this.hiber) * (1 + cfg.cGut * this.gut) * (1 + cfg.cWing * this.wing);
     this.visCost = cfg.cVision * 0.5 * this.vis * this.vis * this.ang + cfg.cSense * (this.smellR * this.smellR + this.hearR * this.hearR);
     if (cfg.features.neat) { // 구조 변이: 활성 연결·노드가 많을수록 유지비↑ (복잡한 뇌는 값어치를 해야 한다)
       let nn = 0, nc = 0;
@@ -113,7 +115,7 @@ export class Traits {
 }
 
 // 창시 집단의 형질 시작값 (유전자 순서대로). 옛 저장 파일 변환 때 새 형질의 기본값으로도 쓴다.
-export const FOUNDER_MID = [0.4, 0.5, 0.5, 0.5, 0.5, 0.2, 0.2, 0.05, 0.5, 0.2, 0.5, 0.4, 0.3, 0.4, 0, 0.5, 0.05, 0.5, 0.04, 0.04, 0.0, 0.1, 0.1, 0.1, 0.05, 0.0, 0.15, 0.1, 0.5, 0.2];
+export const FOUNDER_MID = [0.4, 0.5, 0.5, 0.5, 0.5, 0.2, 0.2, 0.05, 0.5, 0.2, 0.5, 0.4, 0.3, 0.4, 0, 0.5, 0.05, 0.5, 0.04, 0.04, 0.0, 0.1, 0.1, 0.1, 0.05, 0.0, 0.15, 0.1, 0.5, 0.2, 0.0];
 
 export function founderBrain(rng: Rng): Float32Array {
   const b = new Float32Array(NB);
@@ -141,6 +143,7 @@ export interface Preset { name: string; label: string; icon: string; water: bool
 export const PRESETS: Preset[] = [
   { name: 'herb', label: '초식동물', icon: '🦌', water: false, traits: { ARMOR: 0.25, HEAR: 0.3 } },
   { name: 'snail', label: '느린 초식(달팽이형)', icon: '🐌', water: false, traits: { SIZE: 0.05, VMAX: 0.06, VIS: 0.25, HEAR: 0.2, ARMOR: 0.8, CLUTCH: 0.6 } }, // 작고 느리고 단단한 풀 뜯는 동물. 껍질(방어)은 대사 +40%·이동 질량 +48%의 비용이 따른다
+  { name: 'bird', label: '새(날개)', icon: '🐦', water: false, traits: { WING: 0.8, SIZE: 0.03, VMAX: 0.65, VIS: 0.6, ARMOR: 0 } }, // 작고 날개가 있는 풀·씨앗 먹는 동물
   { name: 'omni', label: '잡식동물', icon: '🐗', water: false, traits: { D0: 0.3, D1: 0.3, D2: 0.3, DM: 0.3, SIZE: 0.45 } },
   { name: 'predator', label: '육식동물', icon: '🐺', water: false, traits: { SIZE: 0.55, VMAX: 0.75, VIS: 0.65, ANG: 0.4, D0: 0.03, D1: 0.03, D2: 0.03, DM: 0.9, CLAW: 0.6, SMELL: 0.5 } },
   { name: 'fish', label: '물고기', icon: '🐟', water: true, traits: { SIZE: 0.12, VMAX: 0.5, VIS: 0.5, AQ: 0.95, D0: 0.03, D1: 0.03, D2: 0.8, DM: 0.14, CLUTCH: 0.6 } },

@@ -36,6 +36,7 @@ export class Ind {
   species = -1; speciesB = -1; inf = 0; alive = true; birth = 0;
   lw: Float32Array | null = null; le: Float32Array | null = null; lbase = 0; lscale = 0.3; lastRes = 0; birthSpent = 0; // 수명 내 학습 상태(가중치 변화, 적격 흔적, 기준선, 크기, 직전 저장량, 번식에 쓴 에너지)
   water = 1; // 수분(갈증 옵션)
+  air = false; // 공중에 떠 있는가(날개가 충분하고 가속 출력이 높을 때)
   mem = new Float32Array(NH); // 되먹임 기억(직전 틱 은닉 노드 값)
   px = 0; py = 0; // 이번 틱 이동 전 위치(연속 접촉 판정용, 저장하지 않는다)
   oTurn = 0; oAcc = 0; oBite = 0; oRep = 0; oMate = 0; oGuard = 0; oRest = 0; oAtk = 0; hurt = 0; mode = 0; mated = false; rec = 0; // rec: 짝 찾는 중 남은 틱
@@ -663,6 +664,7 @@ export class World {
     const resting = ind.oRest > 0;
     const guard = ind.oGuard > 0;
     const still = torpor || resting;
+    ind.air = t.wing >= cfg.flyMin && ind.oAcc > 0.5 && !still; // 날기: 날개가 충분하고 빨리 움직이려 할 때만 뜬다(뇌가 정한다)
     let vm = t.vmax;
     if (cfg.weakSlow > 0) { // 약해진 개체는 느리다: 저장량이 최대의 30% 아래로 내려갈수록, 최근 부상이 클수록 속도 한도가 줄어든다
       const rf = ind.reserve / Math.max(1e-9, t.maxReserve * ind.f);
@@ -673,8 +675,9 @@ export class World {
     if (still) v = 0; else if (guard) v *= 0.3;
     ind.v = v;
     if (ind.hurt > 0.001) ind.hurt *= 0.9; else ind.hurt = 0;
-    const spm = terr === T_WATER ? t.spWater : terr === T_PLAIN ? t.spLand : cfg.speedMul[2];
-    const cstm = terr === T_WATER ? t.cWater : terr === T_PLAIN ? t.cLand : cfg.costMul[2];
+    // 공중: 지형과 무관하게 빠르지만 비싸다(무거울수록, 날개가 작을수록 더 비싸다)
+    const spm = ind.air ? cfg.flySpeed * (0.5 + 0.5 * t.wing) : terr === T_WATER ? t.spWater : terr === T_PLAIN ? t.spLand : cfg.speedMul[2];
+    const cstm = ind.air ? cfg.flyCostMul * (1 + t.mass * ind.f) / (0.5 + t.wing) : terr === T_WATER ? t.cWater : terr === T_PLAIN ? t.cLand : cfg.costMul[2];
     const sp = v * spm;
     let nx = ind.x + Math.cos(ind.a) * sp, ny = ind.y + Math.sin(ind.a) * sp;
     if (nx < 0 || nx >= this.w) { ind.a = Math.PI - ind.a; nx = nx < 0 ? 0 : this.w - 0.001; }
@@ -704,23 +707,23 @@ export class World {
     if (this.mortality(ind, terr, dT)) return;
 
     // 먹기/공격
-    if (cfg.thirstRate > 0 && ind.alive && ind.oBite > 0 && !still) { // 마시기: 먹기 출력이 켜진 채 지금 칸이나 입 앞 칸이 물이면 수분을 채운다
+    if (cfg.thirstRate > 0 && ind.alive && ind.oBite > 0 && !still && !ind.air) { // 마시기: 먹기 출력이 켜진 채 지금 칸이나 입 앞 칸이 물이면 수분을 채운다
       const fx = ind.x + Math.cos(ind.a) * (this.rad(ind) + 0.3), fy = ind.y + Math.sin(ind.a) * (this.rad(ind) + 0.3);
       if (terr === T_WATER || (fx >= 0 && fy >= 0 && fx < this.w && fy < this.h && this.terrain[(fy | 0) * this.w + (fx | 0)] === T_WATER)) ind.water = 1;
     }
     if (cfg.features.splitAttack) {
       // 공격(개체를 무는 행동)과 먹기(바닥의 식물·사체)는 별개의 출력이다
-      if (ind.oAtk > 0 && !still && cfg.features.attack) {
+      if (ind.oAtk > 0 && !still && !ind.air && cfg.features.attack) { // 공중에선 물 수 없다
         this.pay(ind, cfg.cAct * t.m075, 5);
         if (ind.reserve <= 0) { this.kill(ind, ind.inf > 0 ? CAUSE.DISEASE : CAUSE.STARVED); return; }
         this.bite(ind, 2);
       }
-      if (ind.alive && ind.oBite > 0 && !still) {
+      if (ind.alive && ind.oBite > 0 && !still && !ind.air) { // 공중에선 먹을 수 없다
         this.pay(ind, cfg.cAct * t.m075, 5);
         if (ind.reserve <= 0) { this.kill(ind, ind.inf > 0 ? CAUSE.DISEASE : CAUSE.STARVED); return; }
         this.bite(ind, 1);
       }
-    } else if (ind.oBite > 0 && !still) {
+    } else if (ind.oBite > 0 && !still && !ind.air) {
       this.pay(ind, cfg.cAct * t.m075, 5);
       if (ind.reserve <= 0) { this.kill(ind, ind.inf > 0 ? CAUSE.DISEASE : CAUSE.STARVED); return; }
       this.bite(ind, 0);
@@ -745,7 +748,8 @@ export class World {
     if (ind.age > t.lifespan) { const x = (ind.age - t.lifespan) / t.lifespan; const p = Math.min(1, cfg.ageHazard * x * x); h = p; cause = CAUSE.AGE; }
     const ex = Math.abs(dT) - t.tempLethal;
     if (ex > 0) { const p = Math.min(1, cfg.tempHazard * ex); if (p > h) { h = p; cause = CAUSE.TEMP; } }
-    if (terr === T_PLAIN && t.aq > 0.3) { const p = cfg.landHazard * (t.aq - 0.3) / 0.7; if (p > h) { h = p; cause = CAUSE.HABITAT; } }
+    if (ind.air) { /* 공중: 서식지 위험 없음 */ }
+    else if (terr === T_PLAIN && t.aq > 0.3) { const p = cfg.landHazard * (t.aq - 0.3) / 0.7; if (p > h) { h = p; cause = CAUSE.HABITAT; } }
     else if (terr === T_WATER && t.aq < 0.7) { const p = cfg.waterHazard * (0.7 - t.aq) / 0.7; if (p > h) { h = p; cause = CAUSE.HABITAT; } }
     if (h > 0 && rng.next() < h) { this.kill(ind, cause); return true; }
     return false;
@@ -771,7 +775,7 @@ export class World {
         const b = by * nbx + bx;
         for (let q = this.bStart[b], e = this.bStart[b + 1]; q < e; q++) {
           const o = inds[this.bItems[q]];
-          if (o === ind || !o.alive) continue;
+          if (o === ind || !o.alive || o.air) continue; // 공중의 개체는 땅에서 물 수 없다
           const d = (swept ? segDist(o.x, o.y, pmx, pmy, mx, my) : Math.hypot(o.x - mx, o.y - my)) - this.rad(o);
           if (d < 0.15 && d < bd) { bd = d; victim = o; }
         }

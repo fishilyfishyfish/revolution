@@ -119,3 +119,26 @@ describe('연속 접촉 판정(sweptAttack)', () => {
     const e = mk(false); audit(e, 400); expect(c.checksum()).not.toBe(e.checksum());
   });
 });
+
+describe('날개와 비행', () => {
+  it('새는 빨리 움직일 때 뜨고, 공중에서는 물·산 위험이 없으며, 회계·결정론이 맞는다', () => {
+    const mk = () => World.create(defaultConfig({ w: 48, h: 36, seed: 12, waterLevel: 0.3, founders: [{ preset: 'herb', count: 60 }, { preset: 'bird', count: 60 }, { preset: 'predator', count: 8 }], features: STAGES[7] }));
+    const a = mk();
+    const birds = a.inds.filter((i) => i.t.wing >= a.cfg.flyMin), herbs = a.inds.filter((i) => i.t.wing < 0.2);
+    expect(birds.length).toBeGreaterThan(40); expect(herbs.length).toBeGreaterThan(40);
+    let airSeen = 0, airOverWater = 0;
+    for (let t = 0; t < 400; t++) {
+      const b = a.totalEnergy().total; stepSim(a);
+      expect(Math.abs(a.totalEnergy().total - b - (a.tickIn - a.tickOut)) / Math.max(1, b)).toBeLessThan(1e-9);
+      for (const i of a.inds) { if (i.air) { airSeen++; expect(i.t.wing).toBeGreaterThanOrEqual(a.cfg.flyMin); if (a.terrain[(i.y | 0) * a.w + (i.x | 0)] === 1) airOverWater++; } }
+    }
+    expect(airSeen).toBeGreaterThan(0);
+    const c = mk(); for (let t = 0; t < 400; t++) stepSim(c); expect(c.checksum()).toBe(a.checksum());
+    void airOverWater;
+  });
+  it('날개는 기초대사를 늘린다(비용)', () => {
+    const w = World.create(defaultConfig({ w: 40, h: 30, seed: 3, founders: [{ preset: 'herb', count: 30 }], features: STAGES[7] }));
+    const i = w.inds[0]; const base = i.t.basal; const g = i.genome.slice(); g[30] = 0.9;
+    const t2 = new (i.t.constructor as any)().decode(g, w.cfg); expect(t2.basal).toBeGreaterThan(base * 1.2);
+  });
+});

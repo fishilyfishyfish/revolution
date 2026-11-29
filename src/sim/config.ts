@@ -17,6 +17,7 @@ export interface Config {
   w: number; h: number; seed: number; initPop: number; features: Features; customMap?: CustomMap | null;
   // 식물/토양
   pMax: number; sunRate: number; soilInit: number; soilHalf: number; soilShare: number;
+  cWing: number; flyMin: number; flyCostMul: number; flySpeed: number; // 날개: 기초대사 +cWing·날개 / 날개 ≥ flyMin이고 가속 출력 > 0.5면 공중 / 공중 이동 비용 배수 / 공중 속도 배수
   coverFrac: number; coverSee: number; // 수풀(숨을 곳): 평지 중 이 비율을 수풀로 덮는다(0=없음). 수풀 안 개체는 coverSee칸보다 멀면 안 보인다
   thirstRate: number; thirstCost: number; // 갈증(0=없음): 수분이 틱마다 줄고 물가에서 먹기 출력으로 마신다. 수분 0이면 기초대사×thirstCost만큼 추가 비용. 켜지면 13번 입력(노이즈)이 목마름이 된다
   learnRate: number; learnNoise: number; learnTrace: number; cLearn: number; // 수명 내 학습(0=없음): 출력층 가중치를 에너지 변화로 조정(자식에게 물려주지 않음). 탐색 잡음·흔적 감쇠·유지비
@@ -52,7 +53,7 @@ export function defaultConfig(over: ConfigOverride = {}): Config {
   const c: Config = {
     w: 128, h: 96, seed: 1, initPop: 400,
     features: { brain: true, reproduce: true, attack: true, biomes: true, seasons: true, sexual: true, splitAttack: true },
-    pMax: 30, sunRate: 0.06, soilInit: 20, soilHalf: 20, soilShare: 0.55, soilLoss: 0, meatBase: 0, dominance: 0, weakSlow: 0, sweptAttack: false, coverFrac: 0, coverSee: 1.5, thirstRate: 0, thirstCost: 2.0, learnRate: 0, learnNoise: 0.3, learnTrace: 0.9, cLearn: 0.002,
+    pMax: 30, sunRate: 0.06, soilInit: 20, soilHalf: 20, soilShare: 0.55, soilLoss: 0, meatBase: 0, dominance: 0, weakSlow: 0, sweptAttack: false, cWing: 0.4, flyMin: 0.4, flyCostMul: 2.5, flySpeed: 1.4, coverFrac: 0, coverSee: 1.5, thirstRate: 0, thirstCost: 2.0, learnRate: 0, learnNoise: 0.3, learnTrace: 0.9, cLearn: 0.002,
     senescence: 0, corpseDecay: 0.01, plantTempOpt: [18, 8, 28], plantTempWidth: 14,
     plantMin: 0.5, corpseMin: 1.0, offProfile: 0.4,
     meanTemp: 15, seasonAmp: 6, seasonPeriod: 1200, seasonGrowthAmp: 0.3,
