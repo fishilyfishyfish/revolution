@@ -256,8 +256,9 @@ function describeSp(r: SpInfo): { icon: string; shape: string; text: string; aqu
   const cls = d3 > 0.5 ? 2 : d3 > 0.2 || r.diet[mi] < 0.45 ? 1 : 0;
   const aqua = r.aq > 0.6;
   const food = cls === 2 ? '육식' : cls === 1 ? '잡식' : `초식(${names[mi]})`;
-  const icon = cls === 2 ? (aqua ? '🦈' : '🐺') : cls === 1 ? (aqua ? '🐠' : '🐗') : aqua ? '🐟' : '🦌';
-  const home = aqua ? '수중' : r.aq > 0.3 ? '반수생' : '육상';
+  const fly = (r.wing ?? 0) >= (r.flyMin ?? 0.4); // 평균 날개가 날 수 있는 기준 이상이면 공중 생활
+  const icon = fly ? (cls === 2 ? '🦅' : '🐦') : cls === 2 ? (aqua ? '🦈' : '🐺') : cls === 1 ? (aqua ? '🐠' : '🐗') : aqua ? '🐟' : '🦌';
+  const home = fly ? (aqua ? '공중·수중' : '공중') : aqua ? '수중' : r.aq > 0.3 ? '반수생' : '육상';
   const body = r.size < 0.9 ? '소형' : r.size < 1.8 ? '중형' : '대형';
   return { icon, shape: cls === 2 ? '▲' : cls === 1 ? '◆' : '●', text: `${icon} ${food} · ${home} · ${body}`, aqua };
 }

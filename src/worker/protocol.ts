@@ -36,7 +36,7 @@ export interface StatsMsg {
   energy: { plants: number; soil: number; corpse: number; bodies: number; total: number; cumIn: number; cumOut: number };
   env: { strain: number; sun: number; meanTemp: number; seasonAmp: number; seasonPeriod: number; climShift: number };
 }
-export interface SpInfo { id: number; count: number; size: number; aq: number; diet: number[] }
+export interface SpInfo { id: number; count: number; size: number; aq: number; diet: number[]; wing?: number; flyMin?: number }
 export interface SnapMeta { id: number; tick: number; label: string; hasIv: boolean }
 export type FromWorker =
   | FrameMsg | StatsMsg

@@ -63,13 +63,13 @@ function frame(force = false) {
 }
 
 function speciesInfo(key: 'species' | 'speciesB') {
-  const w = world!; const g = new Map<number, { n: number; size: number; aq: number; d: number[] }>();
+  const w = world!; const g = new Map<number, { n: number; size: number; aq: number; wing: number; d: number[] }>();
   for (const i of w.inds) {
-    const id = i[key]; let r = g.get(id); if (!r) g.set(id, (r = { n: 0, size: 0, aq: 0, d: [0, 0, 0, 0] }));
-    r.n++; r.size += i.t.size; r.aq += i.t.aq; for (let k = 0; k < 4; k++) r.d[k] += i.t.diet[k];
+    const id = i[key]; let r = g.get(id); if (!r) g.set(id, (r = { n: 0, size: 0, aq: 0, wing: 0, d: [0, 0, 0, 0] }));
+    r.n++; r.size += i.t.size; r.aq += i.t.aq; r.wing += i.t.wing; for (let k = 0; k < 4; k++) r.d[k] += i.t.diet[k];
   }
   return [...g.entries()].filter(([, r]) => r.n >= 5).sort((a, b) => b[1].n - a[1].n).slice(0, 8)
-    .map(([id, r]) => ({ id, count: r.n, size: r.size / r.n, aq: r.aq / r.n, diet: r.d.map((x) => x / r.n) }));
+    .map(([id, r]) => ({ id, count: r.n, size: r.size / r.n, aq: r.aq / r.n, wing: r.wing / r.n, flyMin: w.cfg.flyMin, diet: r.d.map((x) => x / r.n) }));
 }
 
 function stats() {
