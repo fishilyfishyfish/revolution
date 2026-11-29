@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { STAGES, defaultConfig } from '../src/sim/config';
 import { World, Intervention } from '../src/sim/world';
 import { stepSim } from '../src/sim/runner';
+import { serialize, deserialize } from '../src/sim/snapshot';
 
 // 매 틱 "유입 − 유출 = 총량 변화" 검사
 function audit(w: World, ticks: number, ivAt: Record<number, Intervention[]> = {}) {
@@ -140,5 +141,17 @@ describe('날개와 비행', () => {
     const w = World.create(defaultConfig({ w: 40, h: 30, seed: 3, founders: [{ preset: 'herb', count: 30 }], features: STAGES[7] }));
     const i = w.inds[0]; const base = i.t.basal; const g = i.genome.slice(); g[30] = 0.9;
     const t2 = new (i.t.constructor as any)().decode(g, w.cfg); expect(t2.basal).toBeGreaterThan(base * 1.2);
+  });
+});
+
+describe('몸 충돌(collide)', () => {
+  const overlaps = (w: World) => { let c = 0; const L = w.inds.filter((i) => !i.air); for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) { const dx = L[a].x - L[b].x, dy = L[a].y - L[b].y, r = (w as any).rad(L[a]) + (w as any).rad(L[b]); if (dx * dx + dy * dy < r * r * 0.5) c++; } return c; };
+  it('끄면 기존과 같은 결과이고, 켜면 겹침이 줄며 회계·결정론·스냅샷 이어달리기가 맞는다', () => {
+    const mk = (collide?: number) => World.create(defaultConfig({ w: 40, h: 30, seed: 13, initPop: 150, ...(collide === undefined ? {} : { collide }), features: STAGES[7] }));
+    const a = mk(), b = mk(0); audit(a, 200); audit(b, 200); expect(a.checksum()).toBe(b.checksum());
+    const c = mk(0.5); expect(audit(c, 300)).toBeLessThan(1e-9);
+    const d = mk(0.5); audit(d, 300); expect(d.checksum()).toBe(c.checksum());
+    const off = mk(0); audit(off, 300); expect(overlaps(c)).toBeLessThan(overlaps(off));
+    const e = mk(0.5); audit(e, 150); const f = deserialize(serialize(e)); audit(e, 150); audit(f, 150); expect(f.checksum()).toBe(e.checksum());
   });
 });

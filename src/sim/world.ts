@@ -683,6 +683,25 @@ export class World {
     if (nx < 0 || nx >= this.w) { ind.a = Math.PI - ind.a; nx = nx < 0 ? 0 : this.w - 0.001; }
     if (ny < 0 || ny >= this.h) { ind.a = -ind.a; ny = ny < 0 ? 0 : this.h - 0.001; }
     ind.px = ind.x; ind.py = ind.y; ind.x = nx; ind.y = ny;
+    if (cfg.collide > 0 && !ind.air) { // 몸 충돌: 겹친 이웃에게서 겹친 깊이의 collide 비율만큼 밀려난다(위치만 바뀐다)
+      const rI = this.rad(ind), nbx = this.nbx, nby = this.nby, inds = this.inds; let pxs = 0, pys = 0;
+      const bx0 = Math.max(0, Math.floor((ind.x - 3) / BS)), bx1 = Math.min(nbx - 1, Math.floor((ind.x + 3) / BS));
+      const by0 = Math.max(0, Math.floor((ind.y - 3) / BS)), by1 = Math.min(nby - 1, Math.floor((ind.y + 3) / BS));
+      for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) {
+        const bb = by * nbx + bx;
+        for (let q = this.bStart[bb], e = this.bStart[bb + 1]; q < e; q++) {
+          const o = inds[this.bItems[q]];
+          if (o === ind || !o.alive || o.air) continue;
+          const dx = ind.x - o.x, dy = ind.y - o.y, d2 = dx * dx + dy * dy, rr = rI + this.rad(o);
+          if (d2 >= rr * rr) continue;
+          const d = Math.sqrt(d2), ov = rr - d;
+          if (d > 1e-9) { pxs += (dx / d) * ov; pys += (dy / d) * ov; } else { pxs += Math.cos(ind.a + Math.PI) * ov; pys += Math.sin(ind.a + Math.PI) * ov; } // 완전히 겹치면 진행 반대 방향으로
+        }
+      }
+      if (pxs !== 0 || pys !== 0) {
+        ind.x = Math.min(this.w - 0.001, Math.max(0, ind.x + cfg.collide * pxs)); ind.y = Math.min(this.h - 0.001, Math.max(0, ind.y + cfg.collide * pys));
+      }
+    }
     // 대사 (전부 열손실)
     const dT = Tloc - t.tOpt;
     const basalNow = t.basal * ind.f075;
