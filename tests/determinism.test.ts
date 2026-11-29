@@ -190,3 +190,14 @@ describe('수풀(coverFrac)과 갈증(thirstRate)', () => {
     const c = run(mkE(5, { thirstRate: 0.004 }), 200, {}); const d = deserialize(serialize(c)); run(c, 200, {}); run(d, 200, {}); expect(d.checksum()).toBe(c.checksum());
   });
 });
+
+describe('실행 중 몸 충돌 켜고 끄기(global collide)', () => {
+  it('로그 재생과 스냅샷 이어달리기가 같다', () => {
+    const live: Record<number, Intervention> = { 100: { kind: 'global', collide: 0.5 }, 300: { kind: 'global', collide: 0 }, 400: { kind: 'global', collide: 0.8 } };
+    const a = mk(14); run(a, 600, live); expect(a.cfg.collide).toBe(0.8);
+    const b = mk(14); for (const e of a.log) b.schedule(e.tick, e.iv); for (let i = 0; i < 600; i++) stepSim(b);
+    expect(b.checksum()).toBe(a.checksum());
+    const c = mk(14); run(c, 250, live); const d = deserialize(serialize(c)); run(c, 350, live); run(d, 350, live); expect(d.checksum()).toBe(c.checksum());
+    expect(run(mk(14), 600, live).checksum()).not.toBe(run(mk(14), 600, {}).checksum());
+  });
+});

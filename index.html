@@ -145,6 +145,7 @@ pre { white-space:pre-wrap; margin:4px 0; font-size:12px; }
     <div class="row"><label style="flex:1 1 auto" title="끄면 전멸했을 때 그대로 멈춰요"><input type="checkbox" id="respawn" checked /> 전멸하면 자동 재시작</label></div>
     <div class="row"><label style="flex:1 1 auto" title="실행 중에 켜고 끌 수 있어요(개입 로그에 기록). 켠 시점부터 진화로 쓰이게 돼요. 끄면 기존 뇌의 해당 부분은 무시돼요"><input type="checkbox" id="memoryLive" /> 🧠 기억 (지금 월드)</label></div>
     <div class="row"><label style="flex:1 1 auto" title="실행 중에 켜고 끌 수 있어요(개입 로그에 기록). 끄면 이미 꺼진 연결·노드도 다시 모두 켜진 것처럼 계산돼요"><input type="checkbox" id="neatLive" /> 🧠 뇌 구조 변이 (지금 월드)</label></div>
+    <div class="row"><label style="flex:1 1 auto" title="켜면 개체끼리 몸이 겹치지 않게 서로 밀어내요(공중의 새는 제외). 실행 중에 켜고 끌 수 있고 개입 로그에 기록돼요. 새 월드를 만들 때도 이 상태로 시작해요"><input type="checkbox" id="collideLive" /> 🧱 몸 충돌 (겹치지 않게)</label></div>
     <h3>기후 이벤트 (서서히 이동)</h3>
     <div class="row"><label>변화폭 ℃</label><input id="cDelta" type="number" value="10" /><label style="flex:0 0 40px">기간</label><input id="cDur" type="number" value="1500" /></div>
     <div class="tools"><button id="iceAge">빙하기</button><button id="warming">온난화</button></div>
