@@ -17,7 +17,7 @@ export interface Config {
   w: number; h: number; seed: number; initPop: number; features: Features; customMap?: CustomMap | null;
   // 식물/토양
   pMax: number; sunRate: number; soilInit: number; soilHalf: number; soilShare: number;
-  insectRate: number; insectEff: number; insectHalf: number; insectDie: number; insectDiff: number; insectInit: number; insectSeed: number; insectMax: number; insectCatchK: number; insectRefuge: number; // insectRefuge > 0: 수풀 칸의 벌레는 잡기 비율에 고기 식성을 한 번 더 곱한다(숨을 곳, 기본 0) // insectCatchK: 한 입에 잡히는 벌레 비율 = min(1, insectCatchK × 고기 식성)(벌레는 숨거나 날아서 잡는 데 특화된 개체만 잘 먹는다) // 벌레(0=없음): 칸마다 있는 고기 먹이. 같은 칸 식물을 먹고 자란다(전환 효율 insectEff, 나머지는 열), 죽으면 토양, 이웃으로 퍼진다
+  insectRate: number; insectEff: number; insectHalf: number; insectDie: number; insectDiff: number; insectInit: number; insectSeed: number; insectMax: number; insectCatchK: number; insectRefuge: number; insectSoil: number; // insectSoil > 0: 벌레가 살아있는 식물 대신 토양의 죽은 유기물(부식질)을 먹는다(분해자, 기본 0) // insectRefuge > 0: 수풀 칸의 벌레는 잡기 비율에 고기 식성을 한 번 더 곱한다(숨을 곳, 기본 0) // insectCatchK: 한 입에 잡히는 벌레 비율 = min(1, insectCatchK × 고기 식성)(벌레는 숨거나 날아서 잡는 데 특화된 개체만 잘 먹는다) // 벌레(0=없음): 칸마다 있는 고기 먹이. 같은 칸 식물을 먹고 자란다(전환 효율 insectEff, 나머지는 열), 죽으면 토양, 이웃으로 퍼진다
   collide: number; // 몸 충돌(0=없음): 움직인 뒤 다른 개체와 겹친 깊이의 이 비율만큼 밀려난다(공중 개체는 제외)
   cWing: number; flyMin: number; flyCostMul: number; flySpeed: number; // 날개: 기초대사 +cWing·날개 / 날개 ≥ flyMin이고 가속 출력 > 0.5면 공중 / 공중 이동 비용 배수 / 공중 속도 배수
   coverFrac: number; coverSee: number; // 수풀(숨을 곳): 평지 중 이 비율을 수풀로 덮는다(0=없음). 수풀 안 개체는 coverSee칸보다 멀면 안 보인다
@@ -55,7 +55,7 @@ export function defaultConfig(over: ConfigOverride = {}): Config {
   const c: Config = {
     w: 128, h: 96, seed: 1, initPop: 400,
     features: { brain: true, reproduce: true, attack: true, biomes: true, seasons: true, sexual: true, splitAttack: true },
-    pMax: 30, sunRate: 0.06, soilInit: 20, soilHalf: 20, soilShare: 0.55, soilLoss: 0, meatBase: 0, dominance: 0, weakSlow: 0, sweptAttack: false, insectRate: 0, insectEff: 0.2, insectHalf: 10, insectDie: 0.001, insectDiff: 0.05, insectInit: 0.5, insectSeed: 0.02, insectMax: 3, insectCatchK: 2, insectRefuge: 0, collide: 0, cWing: 0.4, flyMin: 0.4, flyCostMul: 2.5, flySpeed: 1.4, coverFrac: 0, coverSee: 1.5, thirstRate: 0, thirstCost: 2.0, learnRate: 0, learnNoise: 0.3, learnTrace: 0.9, cLearn: 0.002,
+    pMax: 30, sunRate: 0.06, soilInit: 20, soilHalf: 20, soilShare: 0.55, soilLoss: 0, meatBase: 0, dominance: 0, weakSlow: 0, sweptAttack: false, insectRate: 0, insectEff: 0.2, insectHalf: 10, insectDie: 0.001, insectDiff: 0.05, insectInit: 0.5, insectSeed: 0.02, insectMax: 3, insectCatchK: 2, insectRefuge: 0, insectSoil: 0, collide: 0, cWing: 0.4, flyMin: 0.4, flyCostMul: 2.5, flySpeed: 1.4, coverFrac: 0, coverSee: 1.5, thirstRate: 0, thirstCost: 2.0, learnRate: 0, learnNoise: 0.3, learnTrace: 0.9, cLearn: 0.002,
     senescence: 0, corpseDecay: 0.01, plantTempOpt: [18, 8, 28], plantTempWidth: 14,
     plantMin: 0.5, corpseMin: 1.0, offProfile: 0.4,
     meanTemp: 15, seasonAmp: 6, seasonPeriod: 1200, seasonGrowthAmp: 0.3,

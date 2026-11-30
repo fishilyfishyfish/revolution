@@ -183,3 +183,11 @@ describe('벌레 피난처(insectRefuge)', () => {
     expect(inCover(c)).toBeGreaterThan(inCover(e));
   });
 });
+
+describe('토양을 먹는 벌레(insectSoil)', () => {
+  it('켜도 회계·결정론이 맞고, 벌레가 토양을 먹는다', () => {
+    const mk = () => World.create(defaultConfig({ w: 40, h: 30, seed: 17, initPop: 120, insectRate: 0.02, insectSoil: 1, features: STAGES[7] }));
+    const a = mk(); expect(audit(a, 500)).toBeLessThan(1e-9); expect(a.totalEnergy().insects).toBeGreaterThan(0);
+    const b = mk(); audit(b, 500); expect(b.checksum()).toBe(a.checksum());
+  });
+});

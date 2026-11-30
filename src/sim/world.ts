@@ -946,7 +946,7 @@ export class World {
     const resp = this.resp;
     const sl = cfg.soilLoss;
     let inflow = 0, soilOut = 0, insOut = 0;
-    const ir = cfg.insectRate, ie = cfg.insectEff, ihalf = cfg.insectHalf, idie = cfg.insectDie, iseed = cfg.insectSeed, imax = cfg.insectMax, ins = this.insects;
+    const ir = cfg.insectRate, ie = cfg.insectEff, ihalf = cfg.insectHalf, idie = cfg.insectDie, iseed = cfg.insectSeed, imax = cfg.insectMax, isoil = cfg.insectSoil > 0, ins = this.insects;
     for (let c = 0; c < n; c++) {
       // 사체 분해 → 토양
       const cp = corpse[c];
@@ -983,10 +983,16 @@ export class World {
       } else if (this.devast[c] > 0) this.devast[c]--;
       if (sl > 0) { const lost = S * sl; S -= lost; soilOut += lost; }
       if (ir > 0) { // 벌레: 같은 칸 식물을 먹고 자란다(전환 효율 ie, 나머지는 열), 일부는 죽어서 토양으로
-        const I = ins[c], Pq = q0 + q1 + q2;
-        if (Pq > 1e-9 && tr === T_PLAIN) {
-          let cons = ir * (I + iseed) * Pq / (Pq + ihalf) * Math.max(0, 1 - I / imax); if (cons > 0.5 * Pq) cons = 0.5 * Pq; // 칸마다 수용 한도(로지스틱)
-          const k = 1 - cons / Pq; q0 *= k; q1 *= k; q2 *= k; ins[c] = I + ie * cons; insOut += (1 - ie) * cons;
+        const I = ins[c];
+        if (isoil && tr === T_PLAIN && S > 1e-9) { // 분해자: 토양의 죽은 유기물을 먹는다
+          let cons = ir * (I + iseed) * S / (S + half) * Math.max(0, 1 - I / imax); if (cons > 0.5 * S) cons = 0.5 * S;
+          S -= cons; ins[c] = I + ie * cons; insOut += (1 - ie) * cons;
+        } else if (!isoil) {
+          const Pq = q0 + q1 + q2;
+          if (Pq > 1e-9 && tr === T_PLAIN) {
+            let cons = ir * (I + iseed) * Pq / (Pq + ihalf) * Math.max(0, 1 - I / imax); if (cons > 0.5 * Pq) cons = 0.5 * Pq; // 칸마다 수용 한도(로지스틱)
+            const k = 1 - cons / Pq; q0 *= k; q1 *= k; q2 *= k; ins[c] = I + ie * cons; insOut += (1 - ie) * cons;
+          }
         }
         const dI = ins[c] * idie; ins[c] -= dI; S += dI;
       }
