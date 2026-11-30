@@ -829,7 +829,7 @@ export class World {
     if (mode === 2) return; // 공격만: 바닥의 음식은 먹지 않는다
     // 바닥의 음식
     const c = this.cellOf(mx < 0 ? 0 : mx >= this.w ? this.w - 0.001 : mx, my < 0 ? 0 : my >= this.h ? this.h - 0.001 : my);
-    const a0 = this.plants[0][c], a1 = this.plants[1][c], a2 = this.plants[2][c], ac = this.corpse[c], ai = this.insects[c] * Math.min(1, cfg.insectCatchK * t.diet[3]); // 잡을 수 있는 벌레만(고기 식성에 비례)
+    const a0 = this.plants[0][c], a1 = this.plants[1][c], a2 = this.plants[2][c], ac = this.corpse[c], ai = this.insects[c] * Math.min(1, cfg.insectCatchK * t.diet[3]) * (cfg.insectRefuge > 0 && this.cover[c] ? t.diet[3] : 1); // 잡을 수 있는 벌레만(고기 식성에 비례, 수풀 속은 한 번 더)
     const A = a0 + a1 + a2 + ac + ai;
     if (A <= 1e-9) return;
     let capMul = 1;

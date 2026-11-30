@@ -171,3 +171,15 @@ describe('벌레(insectRate)', () => {
     for (let k = 0; k < a.n; k++) { expect(a.insects[k]).toBeGreaterThanOrEqual(-1e-12); if (a.terrain[k] !== 0) expect(a.insects[k]).toBeLessThan(1e-9); }
   });
 });
+
+describe('벌레 피난처(insectRefuge)', () => {
+  it('끄면 기존과 같고, 켜도 회계·결정론이 맞으며 수풀의 벌레가 더 남는다', () => {
+    const mk = (insectRefuge?: number) => World.create(defaultConfig({ w: 40, h: 30, seed: 16, initPop: 120, insectRate: 0.02, coverFrac: 0.4, ...(insectRefuge === undefined ? {} : { insectRefuge }), features: STAGES[7] }));
+    const a = mk(), b = mk(0); audit(a, 200); audit(b, 200); expect(a.checksum()).toBe(b.checksum());
+    const c = mk(1); expect(audit(c, 600)).toBeLessThan(1e-9);
+    const d = mk(1); audit(d, 600); expect(d.checksum()).toBe(c.checksum());
+    const e = mk(0); audit(e, 600);
+    const inCover = (w: World) => { let s = 0; for (let k = 0; k < w.n; k++) if (w.cover[k]) s += w.insects[k]; return s; };
+    expect(inCover(c)).toBeGreaterThan(inCover(e));
+  });
+});
