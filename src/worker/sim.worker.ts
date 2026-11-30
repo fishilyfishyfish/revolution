@@ -44,12 +44,13 @@ function frame(force = false) {
     ind[o + 9] = a.reserve / (a.t.maxReserve * a.f);
     { const d3 = a.t.diet[3]; ind[o + 10] = (d3 > 0.5 ? 2 : d3 > 0.2 || Math.max(a.t.diet[0], a.t.diet[1], a.t.diet[2]) < 0.45 ? 1 : 0) + (a.t.aq > 0.6 ? 10 : 0) + (a.air ? 100 : 0); } // 먹이 유형(0초식 1잡식 2육식) + 수생(+10)
   }
-  const N = w.n; const layers = new Uint8Array(N * 5); const pm = 255 / w.cfg.pMax;
+  const N = w.n; const layers = new Uint8Array(N * 6); const pm = 255 / w.cfg.pMax;
   for (let c = 0; c < N; c++) {
-    const o = c * 5;
+    const o = c * 6;
     for (let s = 0; s < NPLANT; s++) layers[o + s] = Math.min(255, w.plants[s][c] * pm);
     layers[o + 3] = Math.min(255, w.corpse[c] * 12);
     layers[o + 4] = Math.min(255, w.pathogen[c] * 50);
+    layers[o + 5] = Math.min(255, w.insects[c] * (255 / Math.max(0.1, w.cfg.insectMax))); // 벌레(수용 한도 대비)
   }
   const msg: FromWorker = { t: 'frame', tick: w.tick, tps: tpsWin.v, pop: n, running, w: w.w, h: w.h, pMax: w.cfg.pMax, ind, layers };
   const tr: Transferable[] = [ind.buffer, layers.buffer];

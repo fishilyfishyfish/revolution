@@ -1,6 +1,6 @@
 import type { FrameMsg } from '../worker/protocol';
 
-export type ViewBg = 'plants' | 'biome' | 'temp' | 'sun';
+export type ViewBg = 'plants' | 'biome' | 'temp' | 'sun' | 'insects';
 export type ViewInd = 'hue' | 'speciesA' | 'speciesB' | 'energy';
 export interface ViewOpts { bg: ViewBg; ind: ViewInd; showInd: boolean; selected: number; hidden?: Set<number>; heat?: boolean; brush: { x: number; y: number; r: number } | null }
 export interface Maps { terrain: Uint8Array; dom: Uint8Array; zone: Uint8Array; sun: Float32Array; devast: Uint16Array }
@@ -32,19 +32,21 @@ export class MapView {
     const d = this.img!.data, L = f.layers;
     for (let c = 0; c < w * h; c++) {
       let r: number, g: number, b: number; const t = m.terrain[c];
-      if (t === 1) { r = 28; g = 66; b = 130; const a = (L[c * 5 + 2] / 255) * 0.7; r += 40 * a; g += 140 * a; b += 70 * a; }
+      if (t === 1) { r = 28; g = 66; b = 130; const a = (L[c * 6 + 2] / 255) * 0.7; r += 40 * a; g += 140 * a; b += 70 * a; }
       else if (t === 2) { r = 105; g = 105; b = 115; }
       else if (o.bg === 'plants') {
         r = 26; g = 32; b = 26;
-        for (let s = 0; s < 3; s++) { const a = (L[c * 5 + s] / 255) * 0.85; r += PC[s][0] * a; g += PC[s][1] * a; b += PC[s][2] * a; }
+        for (let s = 0; s < 3; s++) { const a = (L[c * 6 + s] / 255) * 0.85; r += PC[s][0] * a; g += PC[s][1] * a; b += PC[s][2] * a; }
+      } else if (o.bg === 'insects') { // 벌레 양(수용 한도 대비): 짙은 바탕에 주황
+        const a = L[c * 6 + 5] / 255; r = 24 + 220 * a; g = 26 + 120 * a; b = 30;
       } else if (o.bg === 'biome') {
         const k = BIOME[m.dom[c]], z = 0.55 + 0.25 * m.zone[c]; r = k[0] * z; g = k[1] * z; b = k[2] * z;
       } else if (o.bg === 'temp') {
         const z = m.zone[c] / 2; r = 60 + 190 * z; g = 90 + 40 * (1 - Math.abs(z - 0.5) * 2); b = 230 - 190 * z;
       } else { const s = Math.min(1, m.sun[c] / 2); r = 30 + 200 * s; g = 30 + 170 * s; b = 40 + 20 * s; if (m.sun[c] < 0.99) { r = 40; g = 40; b = 60 + 60 * m.sun[c]; } }
       if (t === 0) {
-        const cp = L[c * 5 + 3] / 255; if (cp > 0) { r += 190 * cp; g -= 20 * cp; b -= 20 * cp; }
-        const pa = L[c * 5 + 4] / 255; if (pa > 0) { r += 120 * pa; b += 150 * pa; g -= 20 * pa; }
+        const cp = L[c * 6 + 3] / 255; if (cp > 0) { r += 190 * cp; g -= 20 * cp; b -= 20 * cp; }
+        const pa = L[c * 6 + 4] / 255; if (pa > 0) { r += 120 * pa; b += 150 * pa; g -= 20 * pa; }
         const dv = m.devast[c]; if (dv > 0) { const k = 1 - 0.6 * Math.min(1, dv / 800); r *= k; g *= k; b *= k; }
       }
       const i = c * 4; d[i] = r < 0 ? 0 : r > 255 ? 255 : r; d[i + 1] = g < 0 ? 0 : g > 255 ? 255 : g; d[i + 2] = b < 0 ? 0 : b > 255 ? 255 : b; d[i + 3] = 255;

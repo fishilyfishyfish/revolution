@@ -10,7 +10,7 @@ export interface Snapshot {
   cfg: Config; tick: number; rng: number[];
   terrain: Uint8Array; dom: Uint8Array; zone: Uint8Array; sunMul: Float32Array; devast: Uint16Array; pathogen: Float32Array;
   plants: Float64Array[]; soil: Float64Array; corpse: Float64Array;
-  indNum: Float64Array; indGenome: Float32Array; indMem?: Float32Array; indLearn?: Float64Array; indWater?: Float64Array; indAir?: Uint8Array; cover?: Uint8Array; nInd: number;
+  indNum: Float64Array; indGenome: Float32Array; indMem?: Float32Array; indLearn?: Float64Array; indWater?: Float64Array; indAir?: Uint8Array; insects?: Float64Array; cover?: Uint8Array; nInd: number;
   lineage: ReturnType<Lineage['pack']>;
   env: { strain: number; sunG: number; meanTempG: number; seasonAmpG: number; seasonPeriodG: number; climShift: number; climTarget: number; climRate: number };
   ledger: { cumIn: number; cumOut: number; cumCosts: number[]; cnt: World['cnt'] };
@@ -40,7 +40,7 @@ export function serialize(w: World): Snapshot {
     terrain: w.terrain.slice(), dom: w.dom.slice(), zone: w.zone.slice(), sunMul: w.sunMul.slice(),
     devast: w.devast.slice(), pathogen: w.pathogen.slice(),
     plants: w.plants.map((p) => p.slice()), soil: w.soil.slice(), corpse: w.corpse.slice(),
-    indNum: num, indGenome: gen, indMem: mem, ...(learn ? { indLearn: learn } : {}), ...(water ? { indWater: water } : {}), indAir: air, ...(w.cfg.coverFrac > 0 ? { cover: w.cover.slice() } : {}), nInd: n, lineage: w.lineage.pack(),
+    indNum: num, indGenome: gen, indMem: mem, ...(learn ? { indLearn: learn } : {}), ...(water ? { indWater: water } : {}), indAir: air, ...(w.cfg.coverFrac > 0 ? { cover: w.cover.slice() } : {}), ...(w.cfg.insectRate > 0 ? { insects: w.insects.slice() } : {}), nInd: n, lineage: w.lineage.pack(),
     env: { strain: w.strain, sunG: w.sunG, meanTempG: w.meanTempG, seasonAmpG: w.seasonAmpG, seasonPeriodG: w.seasonPeriodG, climShift: w.climShift, climTarget: w.climTarget, climRate: w.climRate },
     ledger: { cumIn: w.cumIn, cumOut: w.cumOut, cumCosts: Array.from(w.cumCosts), cnt: { ...w.cnt } },
     spA: packSp(w.spA), nextSpA: w.nextSpA, spB: packSp(w.spB), nextSpB: w.nextSpB,
@@ -71,7 +71,7 @@ export function deserialize(s: Snapshot): World {
   const cfg = { ...defaultConfig(), ...saved, features: { ...defaultConfig().features, ...(saved.features ?? {}) } } as Config;
   const w = new World(cfg);
   w.tick = s.tick; w.rng.setState(s.rng);
-  w.terrain.set(s.terrain); if (s.cover && s.cover.length === w.n) w.cover.set(s.cover); w.dom.set(s.dom); w.zone.set(s.zone); w.sunMul.set(s.sunMul);
+  w.terrain.set(s.terrain); if (s.cover && s.cover.length === w.n) w.cover.set(s.cover); if (s.insects && s.insects.length === w.n) w.insects.set(s.insects); w.dom.set(s.dom); w.zone.set(s.zone); w.sunMul.set(s.sunMul);
   w.devast.set(s.devast); w.pathogen.set(s.pathogen);
   s.plants.forEach((p, k) => w.plants[k].set(p)); w.soil.set(s.soil); w.corpse.set(s.corpse);
   w.lineage = Lineage.unpack(s.lineage);

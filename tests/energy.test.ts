@@ -155,3 +155,19 @@ describe('몸 충돌(collide)', () => {
     const e = mk(0.5); audit(e, 150); const f = deserialize(serialize(e)); audit(e, 150); audit(f, 150); expect(f.checksum()).toBe(e.checksum());
   });
 });
+
+describe('벌레(insectRate)', () => {
+  const mk = (insectRate?: number, extra: Record<string, unknown> = {}) => World.create(defaultConfig({ w: 40, h: 30, seed: 15, founders: [{ preset: 'herb', count: 60 }, { preset: 'omni', count: 40 }], ...(insectRate === undefined ? {} : { insectRate }), ...extra, features: STAGES[7] }));
+  it('끄면 기존과 같은 결과', () => {
+    const a = mk(), b = mk(0); audit(a, 200); audit(b, 200); expect(a.checksum()).toBe(b.checksum());
+  });
+  it('켜면 벌레가 식물을 먹고 자라며(공짜 에너지 없음) 동물에게 먹히고, 회계·결정론·스냅샷 이어달리기가 맞는다', () => {
+    const a = mk(0.02); const i0 = a.totalEnergy().insects; expect(i0).toBeGreaterThan(0);
+    expect(audit(a, 400)).toBeLessThan(1e-9);
+    expect(a.totalEnergy().insects).toBeGreaterThan(0);
+    expect(a.insectEat.reduce((x, y) => x + y, 0)).toBeGreaterThan(0);
+    const b = mk(0.02); audit(b, 400); expect(b.checksum()).toBe(a.checksum());
+    const c = mk(0.02); audit(c, 200); const d = deserialize(serialize(c)); audit(c, 200); audit(d, 200); expect(d.checksum()).toBe(c.checksum());
+    for (let k = 0; k < a.n; k++) { expect(a.insects[k]).toBeGreaterThanOrEqual(-1e-12); if (a.terrain[k] !== 0) expect(a.insects[k]).toBeLessThan(1e-9); }
+  });
+});
