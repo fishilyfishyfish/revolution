@@ -146,6 +146,7 @@ pre { white-space:pre-wrap; margin:4px 0; font-size:12px; }
     <div class="row"><label style="flex:1 1 auto" title="실행 중에 켜고 끌 수 있어요(개입 로그에 기록). 켠 시점부터 진화로 쓰이게 돼요. 끄면 기존 뇌의 해당 부분은 무시돼요"><input type="checkbox" id="memoryLive" /> 🧠 기억 (지금 월드)</label></div>
     <div class="row"><label style="flex:1 1 auto" title="실행 중에 켜고 끌 수 있어요(개입 로그에 기록). 끄면 이미 꺼진 연결·노드도 다시 모두 켜진 것처럼 계산돼요"><input type="checkbox" id="neatLive" /> 🧠 뇌 구조 변이 (지금 월드)</label></div>
     <div class="row"><label style="flex:1 1 auto" title="켜면 개체끼리 몸이 겹치지 않게 서로 밀어내요(공중의 새는 제외). 실행 중에 켜고 끌 수 있고 개입 로그에 기록돼요. 새 월드를 만들 때도 이 상태로 시작해요"><input type="checkbox" id="collideLive" /> 🧱 몸 충돌 (겹치지 않게)</label></div>
+    <div class="row"><label style="flex:1 1 auto" title="켜면 공격 규칙이 바뀌어요: 공격 노력 비용이 0.5에서 0.2로 줄고, 한 번 물 때 피해가 상대 몸집에 비례해요(큰 개체가 작은 개체를 빨리 제압). 개체를 바꾸는 게 아니라 물리 규칙이에요. 수생 곤충과 같이 켜면 6시드 10만 틱 실험에서 육식형이 얻는 고기의 33~41%가 사냥이었어요. 실행 중에 켜고 끌 수 있고 개입 로그에 기록돼요. 새 월드도 이 상태로 시작해요"><input type="checkbox" id="huntLive" /> 🦷 사냥 규칙 (공격 비용↓, 몸집 비례 피해)</label></div>
     <div class="row"><label style="flex:1 1 auto" title="켜면 물에서 햇빛(조류)을 먹고 자란 곤충 유충이 물가 땅으로 퍼져요(하루살이·모기처럼). 육지 식물과 경쟁하지 않는 작은 고기 먹이이고, 고기를 먹는 동물일수록 잘 잡아요. 6시드 실험에서 이걸 켜면 3~4만 틱쯤 육식 계통이 생겨 유지됐어요. 실행 중에 켜고 끌 수 있고 개입 로그에 기록돼요. 새 월드도 이 상태로 시작해요. 배경 보기에서 '벌레'를 고르면 분포가 보여요"><input type="checkbox" id="insectLive" /> 🐛 수생 곤충 (고기 먹이)</label></div>
     <h3>기후 이벤트 (서서히 이동)</h3>
     <div class="row"><label>변화폭 ℃</label><input id="cDelta" type="number" value="10" /><label style="flex:0 0 40px">기간</label><input id="cDur" type="number" value="1500" /></div>

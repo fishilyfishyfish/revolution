@@ -211,3 +211,13 @@ describe('실행 중 수생 곤충 켜고 끄기(global insectWater)', () => {
     for (const t0 of [250, 450]) { const c = mk(15); run(c, t0, live); const d = deserialize(serialize(c)); run(c, 600 - t0, live); run(d, 600 - t0, live); expect(d.checksum()).toBe(c.checksum()); }
   });
 });
+
+describe('실행 중 사냥 규칙 바꾸기(global cAttack/atkRatio)', () => {
+  it('로그 재생과 스냅샷 이어달리기가 같다', () => {
+    const live: Record<number, Intervention> = { 100: { kind: 'global', cAttack: 0.2, atkRatio: 0.3 }, 400: { kind: 'global', cAttack: 0.5, atkRatio: 0 } };
+    const a = mk(16); run(a, 600, live); expect(a.cfg.atkRatio).toBe(0);
+    const b = mk(16); for (const e of a.log) b.schedule(e.tick, e.iv); for (let i = 0; i < 600; i++) stepSim(b);
+    expect(b.checksum()).toBe(a.checksum());
+    const c = mk(16); run(c, 250, live); const d = deserialize(serialize(c)); run(c, 350, live); run(d, 350, live); expect(d.checksum()).toBe(c.checksum());
+  });
+});

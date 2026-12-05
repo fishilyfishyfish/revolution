@@ -105,6 +105,7 @@
 - `insectWater`(기본 0): 물 칸 유충이 햇빛으로 자라(유입) 물·평지로 퍼진다. 육지 식물·토양과 경쟁하지 않는다. 실행 중 개입 `global.insectWater/insectMax/insectDie`.
 - 결과(12시드 × 6만 틱, insectWater 1~2, insectMax 10): 모든 시드에서 3~4만 틱에 육식형(고기 식성 > 0.5)이 생겨 유지, 공격 순이득 양수. 다만 고기 중 사냥 몫은 0.2~13%로 주식은 벌레다. 사냥 비중을 키우는 게 다음 과제.
 - 화면 스위치 "🐛 수생 곤충"이 이걸 켠다(이전 식물형 벌레 스위치를 대체).
+- **수생 곤충(insectWater 2, insectMax 10) + `atkRatio` 0.3 + `cAttack` 0.2**: 5/6시드에서 육식형과 초식이 10만 틱 공존, 육식형 고기의 33~41%가 사냥(현재 가장 포식자에 가까운 설정). 화면: "🐛 수생 곤충" + "🦷 사냥 규칙" 스위치를 켜고 새 월드. 1시드는 창시 붕괴 후 육식형만 남음.
 - `insectPulse`/`insectPeriod`(곤충이 적은 철): 육식형이 사냥으로 넘어가지 않고 철마다 사라졌다 다시 생김(6시드 × 2주기). 효과 없음, 기본 0.
 
 새로 생긴 옵션(모두 기본값 = 기존 동작): `soilLoss`(토양 열손실, 0.001은 6시드 전멸), `meatBase`(고기 소화 기본 효율), `dominance`(먹이 경쟁 우위), `weakSlow`(약해진 개체 감속). 월드 생성 전 지형을 직접 만드는 기능(`Config.customMap`, 화면의 "지형 직접 만들기")과 일시정지 중 개입을 틱 없이 바로 적용하는 `World.applyPending`도 추가했다. 실행 중에 기억·뇌 구조 변이를 켜고 끄는 `global` 개입(`neat`, `memory`)과 화면의 체크박스도 추가했다(로그에 기록, 결정론 유지). 진단용 카운터(`dmgByClass`, `atkGain/atkCost`, `biteN/biteAvail/biteGain`)는 결과에 영향이 없다. 진단 스크립트: `scripts/diag_pred.ts`, `diag_hunt.ts`, `diag_diet.ts`, `diag_steer.ts`, `diag_bite.ts`, `diag_gain.ts`, `diag_size.ts`, `diag_intake.ts`, `diag_world.ts`(저장 파일 분석), `diag_water.ts`.

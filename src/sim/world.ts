@@ -21,7 +21,7 @@ export type Intervention =
   | ({ kind: 'terrain'; value: 0 | 1 | 2 } & Shape)
   | ({ kind: 'biome'; plant?: number; zone?: number } & Shape)
   | ({ kind: 'food'; delta: number } & Shape)
-  | { kind: 'global'; sun?: number; meanTemp?: number; seasonAmp?: number; seasonPeriod?: number; restartOnExtinction?: boolean; neat?: boolean; memory?: boolean; collide?: number; insects?: number; insectWater?: number; insectPulse?: number; insectMax?: number; insectDie?: number }
+  | { kind: 'global'; sun?: number; meanTemp?: number; seasonAmp?: number; seasonPeriod?: number; restartOnExtinction?: boolean; neat?: boolean; memory?: boolean; collide?: number; insects?: number; insectWater?: number; insectPulse?: number; insectMax?: number; insectDie?: number; cAttack?: number; atkRatio?: number }
   | ({ kind: 'meteor' } & Shape)
   | ({ kind: 'plague' } & Shape)
   | { kind: 'climate'; delta: number; duration: number };
@@ -316,7 +316,8 @@ export class World {
         }
         if (iv.memory !== undefined) cfg.features.memory = iv.memory;
         if (iv.collide !== undefined) cfg.collide = Math.max(0, Math.min(1, iv.collide));
-        if (iv.insects !== undefined) cfg.insectRate = Math.max(0, iv.insects); if (iv.insectWater !== undefined) cfg.insectWater = Math.max(0, iv.insectWater); if (iv.insectPulse !== undefined) cfg.insectPulse = Math.max(0, iv.insectPulse); if (iv.insectMax !== undefined) cfg.insectMax = Math.max(0.01, iv.insectMax); if (iv.insectDie !== undefined) cfg.insectDie = Math.min(1, Math.max(0, iv.insectDie)); // 벌레 성장률(환경 규칙): 켜면 식물에서 조금씩 생겨난다 // 몸 충돌(위치 규칙): 로그에 남아 재현된다
+        if (iv.insects !== undefined) cfg.insectRate = Math.max(0, iv.insects); if (iv.insectWater !== undefined) cfg.insectWater = Math.max(0, iv.insectWater); if (iv.cAttack !== undefined) cfg.cAttack = Math.max(0, iv.cAttack); if (iv.atkRatio !== undefined) cfg.atkRatio = Math.max(0, iv.atkRatio); // 공격 물리 규칙(환경 규칙)
+        if (iv.insectPulse !== undefined) cfg.insectPulse = Math.max(0, iv.insectPulse); if (iv.insectMax !== undefined) cfg.insectMax = Math.max(0.01, iv.insectMax); if (iv.insectDie !== undefined) cfg.insectDie = Math.min(1, Math.max(0, iv.insectDie)); // 벌레 성장률(환경 규칙): 켜면 식물에서 조금씩 생겨난다 // 몸 충돌(위치 규칙): 로그에 남아 재현된다
         break;
       case 'meteor':
         for (const ind of this.inds) if (ind.alive && this.inShape(iv, ind.x, ind.y)) this.kill(ind, CAUSE.METEOR);
