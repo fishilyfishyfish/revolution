@@ -172,7 +172,7 @@ export class World {
       if (t === T_PLAIN) this.plants[this.dom[i]][i] = cfg.pMax * cfg.initPlant;
       else if (t === T_WATER) this.plants[2][i] = cfg.pMax * cfg.initPlant; // 수초
     }
-    if (cfg.insectRate > 0) for (let i = 0; i < n; i++) this.insects[i] = this.terrain[i] === T_PLAIN ? cfg.insectInit : 0; // 벌레 초기 분포(평지)
+    if (cfg.insectRate > 0 || cfg.insectWater > 0) for (let i = 0; i < n; i++) this.insects[i] = this.terrain[i] === T_PLAIN || (cfg.insectWater > 0 && this.terrain[i] === T_WATER) ? cfg.insectInit : 0; // 벌레 초기 분포(평지)
     if (cfg.coverFrac > 0) { // 수풀 패치: 노이즈 상위 coverFrac 비율의 평지 칸(옵션이 켜졌을 때만 난수를 더 쓴다)
       const nc = this.noiseField(9); const vals: number[] = [];
       for (let i = 0; i < n; i++) if (this.terrain[i] === T_PLAIN) vals.push(nc[i]);
@@ -457,7 +457,7 @@ export class World {
     const full = t.ang >= TAU - 1e-6, cosHalf = Math.cos(t.ang * 0.5);
     const ix = ind.x | 0, iy = ind.y | 0;
     const p0 = this.plants[0], p1 = this.plants[1], p2 = this.plants[2], corpse = this.corpse;
-    let fp = false, fc = false; const insOn = cfg.insectRate > 0;
+    let fp = false, fc = false; const insOn = cfg.insectRate > 0 || cfg.insectWater > 0;
     const Rm = R > t.smellR ? R : t.smellR; // 후각: 시야 밖(전방위)에서도 감지
     for (let k = 0; k < OFF_N; k++) {
       const d = OFF_D[k]; if (d > Rm) break;
@@ -946,7 +946,7 @@ export class World {
     const resp = this.resp;
     const sl = cfg.soilLoss;
     let inflow = 0, soilOut = 0, insOut = 0;
-    const ir = cfg.insectRate, ie = cfg.insectEff, ihalf = cfg.insectHalf, idie = cfg.insectDie, iseed = cfg.insectSeed, imax = cfg.insectMax, isoil = cfg.insectSoil > 0, ikeep = cfg.insectSoilKeep, ins = this.insects;
+    const ir = cfg.insectRate, ie = cfg.insectEff, ihalf = cfg.insectHalf, idie = cfg.insectDie, iseed = cfg.insectSeed, imax = cfg.insectMax, isoil = cfg.insectSoil > 0, ikeep = cfg.insectSoilKeep, iw = cfg.insectWater, iOn = ir > 0 || iw > 0, ins = this.insects;
     for (let c = 0; c < n; c++) {
       // 사체 분해 → 토양
       const cp = corpse[c];
@@ -982,7 +982,7 @@ export class World {
         S -= nu * g; inflow += (1 - nu) * g;
       } else if (this.devast[c] > 0) this.devast[c]--;
       if (sl > 0) { const lost = S * sl; S -= lost; soilOut += lost; }
-      if (ir > 0) { // 벌레: 같은 칸 식물을 먹고 자란다(전환 효율 ie, 나머지는 열), 일부는 죽어서 토양으로
+      if (iOn) { // 벌레: 같은 칸 식물을 먹고 자란다(전환 효율 ie, 나머지는 열), 일부는 죽어서 토양으로
         const I = ins[c];
         const Sa = S - ikeep; // 먹을 수 있는 토양(기준량을 넘는 여분)
         if (isoil && tr === T_PLAIN && Sa > 1e-9) { // 분해자: 토양의 죽은 유기물을 먹는다
@@ -995,17 +995,19 @@ export class World {
             const k = 1 - cons / Pq; q0 *= k; q1 *= k; q2 *= k; ins[c] = I + ie * cons; insOut += (1 - ie) * cons;
           }
         }
+        if (iw > 0 && tr === T_WATER) { const gI = iw * sunBase * this.sunMul[c] * Math.max(0, 1 - ins[c] / imax); ins[c] += gI; inflow += gI; } // 수생 곤충: 물 칸의 유충이 햇빛(조류)으로 자란다(유입)
         const dI = ins[c] * idie; ins[c] -= dI; S += dI;
       }
       P0[c] = q0; P1[c] = q1; P2[c] = q2; soil[c] = S;
     }
-    if (ir > 0 && cfg.insectDiff > 0) { // 벌레 퍼짐: 각 칸에서 일부가 이웃 평지 칸으로 고르게 옮겨 간다(총량 보존)
+    if (iOn && cfg.insectDiff > 0) { // 벌레 퍼짐: 각 칸에서 일부가 이웃 평지 칸으로 고르게 옮겨 간다(총량 보존)
       if (this.insBuf.length !== n) this.insBuf = new Float64Array(n);
-      const nb = this.insBuf; nb.set(ins); const df = cfg.insectDiff, T = this.terrain;
+      const nb = this.insBuf; nb.set(ins); const df = cfg.insectDiff, T = this.terrain, okW = iw > 0 ? T_WATER : T_PLAIN; // 수생 곤충을 켜면 물 칸으로도 퍼진다(물→땅 우화)
       for (let c = 0; c < n; c++) {
         const I = ins[c]; if (I <= 0) continue;
         const cx = c % w, cy = (c / w) | 0; let k = 0;
-        const L = cx > 0 && T[c - 1] === T_PLAIN, R = cx < w - 1 && T[c + 1] === T_PLAIN, U = cy > 0 && T[c - w] === T_PLAIN, D = cy < h - 1 && T[c + w] === T_PLAIN;
+        const ok = (q: number) => T[q] === T_PLAIN || T[q] === okW;
+        const L = cx > 0 && ok(c - 1), R = cx < w - 1 && ok(c + 1), U = cy > 0 && ok(c - w), D = cy < h - 1 && ok(c + w);
         k = (L ? 1 : 0) + (R ? 1 : 0) + (U ? 1 : 0) + (D ? 1 : 0); if (k === 0) continue;
         const out = I * df, each = out / k; nb[c] -= out; if (L) nb[c - 1] += each; if (R) nb[c + 1] += each; if (U) nb[c - w] += each; if (D) nb[c + w] += each;
       }

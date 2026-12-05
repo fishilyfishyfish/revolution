@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { STAGES, defaultConfig } from '../src/sim/config';
-import { World, Intervention } from '../src/sim/world';
+import { World, Intervention, T_PLAIN } from '../src/sim/world';
 import { stepSim } from '../src/sim/runner';
 import { serialize, deserialize } from '../src/sim/snapshot';
 
@@ -189,5 +189,16 @@ describe('토양을 먹는 벌레(insectSoil)', () => {
     const mk = () => World.create(defaultConfig({ w: 40, h: 30, seed: 17, initPop: 120, insectRate: 0.02, insectSoil: 1, features: STAGES[7] }));
     const a = mk(); expect(audit(a, 500)).toBeLessThan(1e-9); expect(a.totalEnergy().insects).toBeGreaterThan(0);
     const b = mk(); audit(b, 500); expect(b.checksum()).toBe(a.checksum());
+  });
+});
+
+describe('수생 곤충(insectWater)', () => {
+  it('켜면 물 칸에서 벌레가 생겨 땅으로 퍼지고, 회계·결정론·스냅샷 이어달리기가 맞는다', () => {
+    const mk = () => World.create(defaultConfig({ w: 40, h: 30, seed: 17, initPop: 120, insectWater: 0.2, features: STAGES[7] }));
+    const a = mk(); expect(audit(a, 500)).toBeLessThan(1e-9);
+    let land = 0; for (let c = 0; c < a.n; c++) if (a.terrain[c] === T_PLAIN) land += a.insects[c];
+    expect(land).toBeGreaterThan(0);
+    const b = mk(); audit(b, 250); const c2 = deserialize(serialize(b)); audit(b, 250); audit(c2, 250);
+    expect(b.checksum()).toBe(a.checksum()); expect(c2.checksum()).toBe(a.checksum());
   });
 });

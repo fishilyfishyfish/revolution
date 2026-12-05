@@ -40,7 +40,7 @@ export function serialize(w: World): Snapshot {
     terrain: w.terrain.slice(), dom: w.dom.slice(), zone: w.zone.slice(), sunMul: w.sunMul.slice(),
     devast: w.devast.slice(), pathogen: w.pathogen.slice(),
     plants: w.plants.map((p) => p.slice()), soil: w.soil.slice(), corpse: w.corpse.slice(),
-    indNum: num, indGenome: gen, indMem: mem, ...(learn ? { indLearn: learn } : {}), ...(water ? { indWater: water } : {}), indAir: air, ...(w.cfg.coverFrac > 0 ? { cover: w.cover.slice() } : {}), ...(w.cfg.insectRate > 0 ? { insects: w.insects.slice() } : {}), nInd: n, lineage: w.lineage.pack(),
+    indNum: num, indGenome: gen, indMem: mem, ...(learn ? { indLearn: learn } : {}), ...(water ? { indWater: water } : {}), indAir: air, ...(w.cfg.coverFrac > 0 ? { cover: w.cover.slice() } : {}), ...(w.cfg.insectRate > 0 || w.cfg.insectWater > 0 ? { insects: w.insects.slice() } : {}), nInd: n, lineage: w.lineage.pack(),
     env: { strain: w.strain, sunG: w.sunG, meanTempG: w.meanTempG, seasonAmpG: w.seasonAmpG, seasonPeriodG: w.seasonPeriodG, climShift: w.climShift, climTarget: w.climTarget, climRate: w.climRate },
     ledger: { cumIn: w.cumIn, cumOut: w.cumOut, cumCosts: Array.from(w.cumCosts), cnt: { ...w.cnt } },
     spA: packSp(w.spA), nextSpA: w.nextSpA, spB: packSp(w.spB), nextSpB: w.nextSpB,
