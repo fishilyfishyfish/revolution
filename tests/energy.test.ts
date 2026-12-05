@@ -202,3 +202,13 @@ describe('수생 곤충(insectWater)', () => {
     expect(b.checksum()).toBe(a.checksum()); expect(c2.checksum()).toBe(a.checksum());
   });
 });
+
+describe('수생 곤충 철(insectPulse)', () => {
+  it('켜도 회계·결정론이 맞고, 끈 것과 결과가 다르다', () => {
+    const mk = () => World.create(defaultConfig({ w: 40, h: 30, seed: 18, initPop: 120, insectWater: 1, insectPulse: 2, insectPeriod: 200, features: STAGES[7] }));
+    const a = mk(); expect(audit(a, 400)).toBeLessThan(1e-9);
+    const b = mk(); audit(b, 400); expect(b.checksum()).toBe(a.checksum());
+    const c = World.create(defaultConfig({ w: 40, h: 30, seed: 18, initPop: 120, insectWater: 1, features: STAGES[7] })); audit(c, 400);
+    expect(c.checksum()).not.toBe(a.checksum());
+  });
+});

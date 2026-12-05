@@ -21,7 +21,7 @@ export type Intervention =
   | ({ kind: 'terrain'; value: 0 | 1 | 2 } & Shape)
   | ({ kind: 'biome'; plant?: number; zone?: number } & Shape)
   | ({ kind: 'food'; delta: number } & Shape)
-  | { kind: 'global'; sun?: number; meanTemp?: number; seasonAmp?: number; seasonPeriod?: number; restartOnExtinction?: boolean; neat?: boolean; memory?: boolean; collide?: number; insects?: number; insectWater?: number; insectMax?: number; insectDie?: number }
+  | { kind: 'global'; sun?: number; meanTemp?: number; seasonAmp?: number; seasonPeriod?: number; restartOnExtinction?: boolean; neat?: boolean; memory?: boolean; collide?: number; insects?: number; insectWater?: number; insectPulse?: number; insectMax?: number; insectDie?: number }
   | ({ kind: 'meteor' } & Shape)
   | ({ kind: 'plague' } & Shape)
   | { kind: 'climate'; delta: number; duration: number };
@@ -316,7 +316,7 @@ export class World {
         }
         if (iv.memory !== undefined) cfg.features.memory = iv.memory;
         if (iv.collide !== undefined) cfg.collide = Math.max(0, Math.min(1, iv.collide));
-        if (iv.insects !== undefined) cfg.insectRate = Math.max(0, iv.insects); if (iv.insectWater !== undefined) cfg.insectWater = Math.max(0, iv.insectWater); if (iv.insectMax !== undefined) cfg.insectMax = Math.max(0.01, iv.insectMax); if (iv.insectDie !== undefined) cfg.insectDie = Math.min(1, Math.max(0, iv.insectDie)); // 벌레 성장률(환경 규칙): 켜면 식물에서 조금씩 생겨난다 // 몸 충돌(위치 규칙): 로그에 남아 재현된다
+        if (iv.insects !== undefined) cfg.insectRate = Math.max(0, iv.insects); if (iv.insectWater !== undefined) cfg.insectWater = Math.max(0, iv.insectWater); if (iv.insectPulse !== undefined) cfg.insectPulse = Math.max(0, iv.insectPulse); if (iv.insectMax !== undefined) cfg.insectMax = Math.max(0.01, iv.insectMax); if (iv.insectDie !== undefined) cfg.insectDie = Math.min(1, Math.max(0, iv.insectDie)); // 벌레 성장률(환경 규칙): 켜면 식물에서 조금씩 생겨난다 // 몸 충돌(위치 규칙): 로그에 남아 재현된다
         break;
       case 'meteor':
         for (const ind of this.inds) if (ind.alive && this.inShape(iv, ind.x, ind.y)) this.kill(ind, CAUSE.METEOR);
@@ -946,7 +946,7 @@ export class World {
     const resp = this.resp;
     const sl = cfg.soilLoss;
     let inflow = 0, soilOut = 0, insOut = 0;
-    const ir = cfg.insectRate, ie = cfg.insectEff, ihalf = cfg.insectHalf, idie = cfg.insectDie, iseed = cfg.insectSeed, imax = cfg.insectMax, isoil = cfg.insectSoil > 0, ikeep = cfg.insectSoilKeep, iw = cfg.insectWater, iOn = ir > 0 || iw > 0, ins = this.insects;
+    const ir = cfg.insectRate, ie = cfg.insectEff, ihalf = cfg.insectHalf, idie = cfg.insectDie, iseed = cfg.insectSeed, imax = cfg.insectMax, isoil = cfg.insectSoil > 0, ikeep = cfg.insectSoilKeep, iw = cfg.insectWater * (cfg.insectPulse > 0 ? Math.max(0, 1 + cfg.insectPulse * Math.sin((2 * Math.PI * this.tick) / Math.max(1, cfg.insectPeriod))) : 1), iOn = ir > 0 || cfg.insectWater > 0, ins = this.insects;
     for (let c = 0; c < n; c++) {
       // 사체 분해 → 토양
       const cp = corpse[c];
@@ -1002,7 +1002,7 @@ export class World {
     }
     if (iOn && cfg.insectDiff > 0) { // 벌레 퍼짐: 각 칸에서 일부가 이웃 평지 칸으로 고르게 옮겨 간다(총량 보존)
       if (this.insBuf.length !== n) this.insBuf = new Float64Array(n);
-      const nb = this.insBuf; nb.set(ins); const df = cfg.insectDiff, T = this.terrain, okW = iw > 0 ? T_WATER : T_PLAIN; // 수생 곤충을 켜면 물 칸으로도 퍼진다(물→땅 우화)
+      const nb = this.insBuf; nb.set(ins); const df = cfg.insectDiff, T = this.terrain, okW = cfg.insectWater > 0 ? T_WATER : T_PLAIN; // 수생 곤충을 켜면 물 칸으로도 퍼진다(물→땅 우화)
       for (let c = 0; c < n; c++) {
         const I = ins[c]; if (I <= 0) continue;
         const cx = c % w, cy = (c / w) | 0; let k = 0;
