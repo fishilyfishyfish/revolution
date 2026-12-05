@@ -92,7 +92,7 @@ function newWorld(customMap?: { terrain: number[]; dom: number[]; zone: number[]
   const waterLevel = +($('water') as HTMLSelectElement).value;
   hist = { cols: [], rows: [] }; spHist = []; selected = -1; insp = null;
   ($('memoryLive') as HTMLInputElement).checked = ($('memory') as HTMLInputElement).checked; ($('neatLive') as HTMLInputElement).checked = ($('neat') as HTMLInputElement).checked;
-  client.send({ t: 'init', seed, stage, cfg: { founders, waterLevel, customMap: customMap ?? null, collide: ($('collideLive') as HTMLInputElement).checked ? 0.5 : 0, insectRate: ($('insectLive') as HTMLInputElement).checked ? 0.02 : 0, restartOnExtinction: ($('respawn') as HTMLInputElement).checked, features: { neat: ($('neat') as HTMLInputElement).checked, memory: ($('memory') as HTMLInputElement).checked } } }); client.send({ t: 'run', running: true }); sendSpeed();
+  client.send({ t: 'init', seed, stage, cfg: { founders, waterLevel, customMap: customMap ?? null, collide: ($('collideLive') as HTMLInputElement).checked ? 0.5 : 0, ...(($('insectLive') as HTMLInputElement).checked ? { insectWater: 1, insectMax: 10 } : {}), restartOnExtinction: ($('respawn') as HTMLInputElement).checked, features: { neat: ($('neat') as HTMLInputElement).checked, memory: ($('memory') as HTMLInputElement).checked } } }); client.send({ t: 'run', running: true }); sendSpeed();
 }
 $('reset').onclick = () => { setPrep(false); newWorld(); };
 $('prepTerrain').onclick = () => { // 생물 없는 준비 월드: 칠하는 동안 시간이 흐르지 않는다
@@ -201,7 +201,7 @@ for (const [id, key] of [['gSun', 'sun'], ['gTemp', 'meanTemp'], ['gAmp', 'seaso
   el.onchange = () => { client.send({ t: 'iv', iv: { kind: 'global', [key]: +el.value } as Intervention }); toast('전역 값 변경 기록됨'); };
 }
 ($('respawn') as HTMLInputElement).onchange = (e) => client.send({ t: 'iv', iv: { kind: 'global', restartOnExtinction: (e.target as HTMLInputElement).checked } });
-($('insectLive') as HTMLInputElement).onchange = (e) => { client.send({ t: 'iv', iv: { kind: 'global', insects: (e.target as HTMLInputElement).checked ? 0.02 : 0 } }); toast('벌레 변경 기록됨'); };
+($('insectLive') as HTMLInputElement).onchange = (e) => { const on = (e.target as HTMLInputElement).checked; client.send({ t: 'iv', iv: { kind: 'global', insectWater: on ? 1 : 0, insectMax: on ? 10 : 3 } }); toast('수생 곤충 변경 기록됨'); };
 ($('collideLive') as HTMLInputElement).onchange = (e) => { client.send({ t: 'iv', iv: { kind: 'global', collide: (e.target as HTMLInputElement).checked ? 0.5 : 0 } }); toast('몸 충돌 변경 기록됨'); };
 for (const [id, key] of [['memoryLive', 'memory'], ['neatLive', 'neat']] as const) {
   ($(id) as HTMLInputElement).onchange = (e) => { client.send({ t: 'iv', iv: { kind: 'global', [key]: (e.target as HTMLInputElement).checked } as Intervention }); toast('뇌 규칙 변경 기록됨'); };

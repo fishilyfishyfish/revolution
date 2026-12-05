@@ -201,3 +201,13 @@ describe('실행 중 몸 충돌 켜고 끄기(global collide)', () => {
     expect(run(mk(14), 600, live).checksum()).not.toBe(run(mk(14), 600, {}).checksum());
   });
 });
+
+describe('실행 중 수생 곤충 켜고 끄기(global insectWater)', () => {
+  it('로그 재생과 스냅샷 이어달리기가 같다(끈 뒤 남은 벌레 포함)', () => {
+    const live: Record<number, Intervention> = { 100: { kind: 'global', insectWater: 1, insectMax: 10 }, 350: { kind: 'global', insectWater: 0, insectMax: 3 } };
+    const a = mk(15); run(a, 600, live); expect(a.cfg.insectWater).toBe(0);
+    const b = mk(15); for (const e of a.log) b.schedule(e.tick, e.iv); for (let i = 0; i < 600; i++) stepSim(b);
+    expect(b.checksum()).toBe(a.checksum());
+    for (const t0 of [250, 450]) { const c = mk(15); run(c, t0, live); const d = deserialize(serialize(c)); run(c, 600 - t0, live); run(d, 600 - t0, live); expect(d.checksum()).toBe(c.checksum()); }
+  });
+});
