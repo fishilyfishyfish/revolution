@@ -6,6 +6,7 @@ import { drawBrain } from './ui/brainview';
 import { Branch } from './ui/branch';
 import { STAT_TRAITS, MIN_SPECIES } from './sim/analysis';
 import { PRESETS } from './sim/genome';
+import { ROOT_PRESET, ROOT_OFF } from './sim/config';
 import { COST_NAMES } from './sim/world';
 import { CAUSE_NAMES } from './sim/lineage';
 import { snapshotFromJSON, snapshotToJSON } from './sim/snapshot';
@@ -92,7 +93,7 @@ function newWorld(customMap?: { terrain: number[]; dom: number[]; zone: number[]
   const waterLevel = +($('water') as HTMLSelectElement).value;
   hist = { cols: [], rows: [] }; spHist = []; selected = -1; insp = null;
   ($('memoryLive') as HTMLInputElement).checked = ($('memory') as HTMLInputElement).checked; ($('neatLive') as HTMLInputElement).checked = ($('neat') as HTMLInputElement).checked;
-  client.send({ t: 'init', seed, stage, cfg: { founders, waterLevel, customMap: customMap ?? null, collide: ($('collideLive') as HTMLInputElement).checked ? 0.5 : 0, ...(($('huntLive') as HTMLInputElement).checked ? { cAttack: 0.2, atkRatio: 0.3 } : {}), ...(($('insectLive') as HTMLInputElement).checked ? { insectWater: 2, insectMax: 10 } : {}), restartOnExtinction: ($('respawn') as HTMLInputElement).checked, features: { neat: ($('neat') as HTMLInputElement).checked, memory: ($('memory') as HTMLInputElement).checked } } }); client.send({ t: 'run', running: true }); sendSpeed();
+  client.send({ t: 'init', seed, stage, cfg: { founders, waterLevel, customMap: customMap ?? null, collide: ($('collideLive') as HTMLInputElement).checked ? 0.5 : 0, ...(($('huntLive') as HTMLInputElement).checked ? { cAttack: 0.2, atkRatio: 0.3 } : {}), ...(($('insectLive') as HTMLInputElement).checked ? { insectWater: 2, insectMax: 10 } : {}), ...(($('rootLive') as HTMLInputElement).checked ? ROOT_PRESET : {}), restartOnExtinction: ($('respawn') as HTMLInputElement).checked, features: { neat: ($('neat') as HTMLInputElement).checked, memory: ($('memory') as HTMLInputElement).checked } } }); client.send({ t: 'run', running: true }); sendSpeed();
 }
 $('reset').onclick = () => { setPrep(false); newWorld(); };
 $('prepTerrain').onclick = () => { // 생물 없는 준비 월드: 칠하는 동안 시간이 흐르지 않는다
@@ -201,7 +202,9 @@ for (const [id, key] of [['gSun', 'sun'], ['gTemp', 'meanTemp'], ['gAmp', 'seaso
   el.onchange = () => { client.send({ t: 'iv', iv: { kind: 'global', [key]: +el.value } as Intervention }); toast('전역 값 변경 기록됨'); };
 }
 ($('respawn') as HTMLInputElement).onchange = (e) => client.send({ t: 'iv', iv: { kind: 'global', restartOnExtinction: (e.target as HTMLInputElement).checked } });
-($('insectLive') as HTMLInputElement).onchange = (e) => { const on = (e.target as HTMLInputElement).checked; client.send({ t: 'iv', iv: { kind: 'global', insectWater: on ? 2 : 0, insectMax: on ? 10 : 3 } }); toast('수생 곤충 변경 기록됨'); };
+($('insectLive') as HTMLInputElement).onchange = (e) => { const on = (e.target as HTMLInputElement).checked; if (on && ($('rootLive') as HTMLInputElement).checked) { ($('rootLive') as HTMLInputElement).checked = false; client.send({ t: 'iv', iv: { kind: 'global', ...ROOT_OFF } }); } client.send({ t: 'iv', iv: { kind: 'global', insectWater: on ? 2 : 0, insectMax: on ? 10 : 3 } }); toast('수생 곤충 변경 기록됨'); };
+// 땅속 벌레: 벌레 잡기 지수가 칸의 모든 벌레에 걸리므로 수생 곤충과 같이 켜지 않는다(켜면 다른 쪽을 끄고 알린다). insectEff·insectMax는 건드리지 않는다(rootEff·rootMax를 따로 쓴다)
+($('rootLive') as HTMLInputElement).onchange = (e) => { const on = (e.target as HTMLInputElement).checked; let msg = '땅속 벌레 변경 기록됨'; if (on && ($('insectLive') as HTMLInputElement).checked) { ($('insectLive') as HTMLInputElement).checked = false; client.send({ t: 'iv', iv: { kind: 'global', insectWater: 0, insectMax: 3 } }); msg += ' (수생 곤충은 껐다)'; } if (on && !($('huntLive') as HTMLInputElement).checked) { ($('huntLive') as HTMLInputElement).checked = true; msg += ' (사냥 규칙도 켰다)'; } client.send({ t: 'iv', iv: { kind: 'global', ...(on ? ROOT_PRESET : ROOT_OFF) } }); toast(msg); };
 ($('huntLive') as HTMLInputElement).onchange = (e) => { const on = (e.target as HTMLInputElement).checked; client.send({ t: 'iv', iv: { kind: 'global', cAttack: on ? 0.2 : 0.5, atkRatio: on ? 0.3 : 0 } }); toast('사냥 규칙 변경 기록됨'); };
 ($('collideLive') as HTMLInputElement).onchange = (e) => { client.send({ t: 'iv', iv: { kind: 'global', collide: (e.target as HTMLInputElement).checked ? 0.5 : 0 } }); toast('몸 충돌 변경 기록됨'); };
 for (const [id, key] of [['memoryLive', 'memory'], ['neatLive', 'neat']] as const) {

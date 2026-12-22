@@ -221,3 +221,15 @@ describe('실행 중 사냥 규칙 바꾸기(global cAttack/atkRatio)', () => {
     const c = mk(16); run(c, 250, live); const d = deserialize(serialize(c)); run(c, 350, live); run(d, 350, live); expect(d.checksum()).toBe(c.checksum());
   });
 });
+
+describe('실행 중 땅속 벌레 켜고 끄기(global rootPot/rootShare/insectCatchExp)', () => {
+  it('로그 재생과 스냅샷 이어달리기가 같고, insectEff·insectMax는 그대로다', () => {
+    const live: Record<number, Intervention> = { 100: { kind: 'global', rootPot: 0.6, insectCatchExp: 2, rootLitterHeat: 1, rootCouple: 1, rootSat: 9 }, 350: { kind: 'global', rootPot: 0, rootShare: 0.3, grazeRes: 3, rootCouple: 0, rootGate: 0.2 }, 500: { kind: 'global', rootShare: 0, insectCatchExp: 1, grazeRes: 0, rootLitterHeat: 0 } };
+    const a = mk(17); const e0 = a.cfg.insectEff, m0 = a.cfg.insectMax; run(a, 600, live);
+    expect(a.cfg.rootPot).toBe(0); expect(a.cfg.insectCatchExp).toBe(1); expect(a.cfg.insectEff).toBe(e0); expect(a.cfg.insectMax).toBe(m0); expect(a.rootIns).toBeGreaterThan(0);
+    const b = mk(17); for (const e of a.log) b.schedule(e.tick, e.iv); for (let i = 0; i < 600; i++) stepSim(b);
+    expect(b.checksum()).toBe(a.checksum());
+    for (const t0 of [250, 420]) { const c = mk(17); run(c, t0, live); const d = deserialize(serialize(c)); run(c, 600 - t0, live); run(d, 600 - t0, live); expect(d.checksum()).toBe(c.checksum()); }
+    expect(run(mk(17), 600, live).checksum()).not.toBe(run(mk(17), 600, {}).checksum());
+  });
+});

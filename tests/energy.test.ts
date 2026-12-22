@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { STAGES, defaultConfig } from '../src/sim/config';
+import { STAGES, defaultConfig, ROOT_PRESET } from '../src/sim/config';
 import { World, Intervention, T_PLAIN } from '../src/sim/world';
 import { stepSim } from '../src/sim/runner';
 import { serialize, deserialize } from '../src/sim/snapshot';
@@ -210,5 +210,59 @@ describe('수생 곤충 철(insectPulse)', () => {
     const b = mk(); audit(b, 400); expect(b.checksum()).toBe(a.checksum());
     const c = World.create(defaultConfig({ w: 40, h: 30, seed: 18, initPop: 120, insectWater: 1, features: STAGES[7] })); audit(c, 400);
     expect(c.checksum()).not.toBe(a.checksum());
+  });
+});
+
+describe('땅속 경로(rootPot, rootShare, insectCatchExp)', () => {
+  const mk = (over = {}) => World.create(defaultConfig({ w: 40, h: 30, seed: 19, initPop: 120, rootPot: 0.6, insectCatchExp: 2, ...over, features: STAGES[7] }));
+  it('추가 방식: 회계·결정론·스냅샷 이어달리기가 맞고, 끈 것·지수 1과 결과가 다르다', () => {
+    const a = mk(); expect(audit(a, 500)).toBeLessThan(1e-9); expect(a.rootIns).toBeGreaterThan(0); expect(a.bgGrow).toBeGreaterThan(0);
+    const b = mk(); audit(b, 250); const c2 = deserialize(serialize(b)); audit(b, 250); audit(c2, 250);
+    expect(b.checksum()).toBe(a.checksum()); expect(c2.checksum()).toBe(a.checksum());
+    const off = mk({ rootPot: 0 }); audit(off, 500); expect(off.checksum()).not.toBe(a.checksum());
+    const q1 = mk({ insectCatchExp: 1 }); audit(q1, 500); expect(q1.checksum()).not.toBe(a.checksum());
+    const lh = mk({ rootLitterHeat: 1 }); expect(audit(lh, 500)).toBeLessThan(1e-9); expect(lh.checksum()).not.toBe(a.checksum()); // 못 먹은 뿌리 → 열
+  });
+  it('엄격 변형: 회계가 맞고, 새 유입 항목 없이 뿌리 벌레가 생기고, 스냅샷 이어달리기가 같다', () => {
+    const s = mk({ rootPot: 0, rootShare: 0.3 }); expect(audit(s, 500)).toBeLessThan(1e-9); expect(s.rootIns).toBeGreaterThan(0);
+    const t = mk({ rootPot: 0, rootShare: 0.3 }); audit(t, 250); const t2 = deserialize(serialize(t)); audit(t, 250); audit(t2, 250);
+    expect(t2.checksum()).toBe(s.checksum());
+  });
+  it('뜯을 수 없는 밑동: 회계가 맞고, 스냅샷 이어달리기가 같고, 밑동 이하로는 식물이 줄지 않는다', () => {
+    const g = mk({ grazeRes: 3 }); expect(audit(g, 400)).toBeLessThan(1e-9);
+    const h = mk({ grazeRes: 3 }); audit(h, 200); const h2 = deserialize(serialize(h)); audit(h, 200); audit(h2, 200); expect(h2.checksum()).toBe(g.checksum());
+    const w = mk({ grazeRes: 3, rootPot: 0, insectCatchExp: 1 }); const bite = (w as unknown as { bite: (i: unknown, m: number) => void }).bite.bind(w);
+    const feed = (P: number) => { for (let s = 0; s < 3; s++) w.plants[s].fill(0); for (let i = 0; i < w.terrain.length; i++) if (w.terrain[i] === T_PLAIN) w.plants[0][i] = P;
+      const before = w.plants[0].slice(); for (const ind of w.inds) { ind.reserve = 0.1 * ind.t.maxReserve * ind.f; ind.oBite = 1; bite(ind, 1); }
+      let minP = Infinity, eaten = 0; for (let i = 0; i < before.length; i++) if (before[i] > 0) { minP = Math.min(minP, w.plants[0][i]); eaten += before[i] - w.plants[0][i]; } return { minP, eaten }; };
+    const lo = feed(2.5); expect(lo.eaten).toBe(0);
+    const hi = feed(5); expect(hi.eaten).toBeGreaterThan(0); expect(hi.minP).toBeGreaterThanOrEqual(3 - 1e-9);
+  });
+  it('추가 방식의 뿌리 생산은 지상 밀도가 0.1·pMax 이상이면 방목 정도와 무관하다', () => {
+    const w = mk({ initPop: 0, restartOnExtinction: false }); const c = w.terrain.findIndex((t) => t === T_PLAIN);
+    // 평지 칸 하나의 지상량을 10과 25로 바꿔도 그 칸 지하 생산은 같다(진단 bgGrow로 비교)
+    const one = (P: number) => { const x = World.create(w.cfg); for (let s = 0; s < 3; s++) x.plants[s].fill(0); for (let i = 0; i < x.terrain.length; i++) x.insects[i] = 0; x.plants[0][c] = P; const b0 = x.bgGrow; stepSim(x); return x.bgGrow - b0; };
+    const r10 = one(10), r25 = one(25), r1 = one(1);
+    expect(r10).toBeGreaterThan(0); expect(Math.abs(r10 - r25)).toBeLessThan(1e-12); expect(r1).toBeLessThan(r10);
+  });
+  it('결합 방식(rootCouple): 회계·스냅샷이 맞고, 칸의 햇빛 포획 합이 잎 차광 상한을 넘지 않는다', () => {
+    const a = mk({ rootCouple: 1 }); expect(audit(a, 400)).toBeLessThan(1e-9); expect(a.bgGrow).toBeGreaterThan(0);
+    const b = mk({ rootCouple: 1 }); audit(b, 200); const b2 = deserialize(serialize(b)); audit(b, 200); audit(b2, 200); expect(b2.checksum()).toBe(a.checksum());
+    const ind = mk(); audit(ind, 400); expect(ind.checksum()).not.toBe(a.checksum());
+    const w = mk({ initPop: 0, restartOnExtinction: false, rootCouple: 1 }); const c = w.terrain.findIndex((t) => t === T_PLAIN);
+    const one = (P: number, over = {}) => { const x = World.create({ ...w.cfg, ...over }); for (let s = 0; s < 3; s++) x.plants[s].fill(0); for (let i = 0; i < x.terrain.length; i++) x.insects[i] = 0; x.plants[0][c] = P; const b0 = x.bgGrow, a0 = x.agGrow; stepSim(x); return { r: x.bgGrow - b0, g: x.agGrow - a0 }; };
+    const full = one(30), low = one(1); const smax = full.r / 0.6; // 다 자란 칸: 뿌리 = 0.6·smax
+    expect(full.r).toBeGreaterThan(0);
+    expect(low.r).toBeGreaterThan(0); expect(low.r).toBeLessThanOrEqual(smax / 9 + 1e-12); // 지상량 1 = rootSat 9의 1/9만 빛을 받는다(지상 햇빛 몫을 뺀 나머지만 뿌리로)
+    expect(low.r).toBeLessThan(one(1, { rootCouple: 0 }).r); // 독립 방식보다 작다
+  });
+  it('뿌리 문턱(rootGate)을 올리면 밑동 위 지상량에서도 뿌리가 준다', () => {
+    const w = mk({ initPop: 0, restartOnExtinction: false, rootGate: 0.2 }); const c = w.terrain.findIndex((t) => t === T_PLAIN);
+    const one = (P: number) => { const x = World.create(w.cfg); for (let s = 0; s < 3; s++) x.plants[s].fill(0); for (let i = 0; i < x.terrain.length; i++) x.insects[i] = 0; x.plants[0][c] = P; const b0 = x.bgGrow; stepSim(x); return x.bgGrow - b0; };
+    expect(one(4)).toBeLessThan(one(8)); expect(Math.abs(one(8) - one(20))).toBeLessThan(1e-12);
+  });
+  it('스위치 값(ROOT_PRESET)은 사냥 규칙을 포함하고 회계가 맞다', () => {
+    expect(ROOT_PRESET.cAttack).toBe(0.2); expect(ROOT_PRESET.atkRatio).toBe(0.3);
+    const p = World.create(defaultConfig({ w: 40, h: 30, seed: 19, initPop: 120, ...ROOT_PRESET, features: STAGES[7] })); expect(audit(p, 300)).toBeLessThan(1e-9);
   });
 });

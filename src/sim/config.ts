@@ -26,6 +26,16 @@ export interface Config {
   sweptAttack: boolean; // 연속 접촉 판정(기본 꺼짐): 공격을 한 틱 동안 입이 지나간 경로(선분) 위에서 판정한다. 꺼져 있으면 틱 끝 입 앞 한 지점만 본다
   weakSlow: number; // 약해진(굶은·다친) 개체의 속도 감소 강도(0=없음). 속도 한도 = vmax·(1−weakSlow·굶음)·(1−0.5·weakSlow·최근부상)
   dominance: number; // 먹이 경쟁 우위(0=없음): 근처에 질량 1.5배 이상의 배고픈 개체가 있으면 한 입 한도가 (1−dominance)배로 준다
+  rootPot: number; // 지하(뿌리) 생산: 평지 칸마다 rootPot × 그 칸 최대 광합성 속도(sunRate·계절·지역) × min(1, 지상량/(0.1·pMax)). 지상 밀도·토양과 무관하고 잎이 거의 없는 칸(심한 방목)에서만 준다. 에너지는 햇빛 유입. 뿌리는 개체가 못 먹고, 회전분을 토양 벌레가 rootEff로 먹는다(0=없음)
+  rootCouple: number; // 1이면 뿌리 생산을 잎이 받은 빛에서 떼어 간다: r = min(rootPot·smax, smax·min(1, 지상량/rootSat) − 이번 틱 지상 성장의 햇빛 몫). 칸의 햇빛 포획 합(지상+지하)이 smax·잎 차광률을 넘지 않는다(0=독립 생산)
+  rootSat: number; // rootCouple에서 잎이 빛을 다 받는 지상량(기본 9 = 0.3·pMax)
+  rootGate: number; // 독립 생산(rootCouple 0)에서 뿌리가 줄기 시작하는 지상량(pMax 비율, 기본 0.1)
+  rootShare: number; // 엄격 변형: 평지 지상 성장 g 중 이 비율을 뿌리 회전분으로 돌린다(1차 생산 총량 고정, 새 유입 없음)(0=없음)
+  rootEff: number; // 토양 벌레가 먹은 뿌리 중 벌레 몸이 되는 비율(나머지 열). 다른 벌레 모드의 insectEff와 따로
+  rootMax: number; // 뿌리 먹기의 칸당 벌레 한도(로지스틱). insectMax와 따로
+  rootLitterHeat: number; // 1이면 토양 벌레가 못 먹은 뿌리 회전분이 토양 대신 열(분해자 호흡)로 나간다. 토양 에너지가 식물 성장을 미는 기존 고리를 뿌리 쪽으로 넓히지 않는다(0=토양으로)
+  grazeRes: number; // 뜯을 수 없는 밑동: 칸의 식물 중 이 양(칸당, 세 종 합)은 개체가 먹을 수 없다. 풀의 생장점·밑동이 땅에 붙어 있어 초식동물이 못 뜯는 몫(0=없음)
+  insectCatchExp: number; // 벌레 잡기 = min(1, insectCatchK × 고기식성^insectCatchExp). 1=기존. 칸의 모든 벌레(수생·식물형 포함)에 걸린다
   meatBase: number; // 고기 소화 기본 효율(0=기존: 식성 0이면 효율 0). 효율 = effMax·(meatBase + (1−meatBase)·식성^dietCurve)
   soilLoss: number; // 분해자 열손실: 토양 에너지가 틱마다 이 비율만큼 시스템 밖으로 나간다 (0=없음, 기존 동작)
   senescence: number; corpseDecay: number; plantTempOpt: number[]; plantTempWidth: number;
@@ -55,7 +65,7 @@ export function defaultConfig(over: ConfigOverride = {}): Config {
   const c: Config = {
     w: 128, h: 96, seed: 1, initPop: 400,
     features: { brain: true, reproduce: true, attack: true, biomes: true, seasons: true, sexual: true, splitAttack: true },
-    pMax: 30, sunRate: 0.06, soilInit: 20, soilHalf: 20, soilShare: 0.55, soilLoss: 0, meatBase: 0, dominance: 0, weakSlow: 0, sweptAttack: false, insectRate: 0, insectEff: 0.2, insectHalf: 10, insectDie: 0.001, insectDiff: 0.05, insectInit: 0.5, insectSeed: 0.02, insectMax: 3, insectCatchK: 2, insectRefuge: 0, insectSoil: 0, insectSoilKeep: 0, insectWater: 0, insectPulse: 0, insectPeriod: 6000, collide: 0, cWing: 0.4, flyMin: 0.4, flyCostMul: 2.5, flySpeed: 1.4, coverFrac: 0, coverSee: 1.5, thirstRate: 0, thirstCost: 2.0, learnRate: 0, learnNoise: 0.3, learnTrace: 0.9, cLearn: 0.002,
+    pMax: 30, sunRate: 0.06, soilInit: 20, soilHalf: 20, soilShare: 0.55, soilLoss: 0, rootPot: 0, rootCouple: 0, rootSat: 9, rootGate: 0.1, rootShare: 0, rootEff: 0.1, rootMax: 10, insectCatchExp: 1, grazeRes: 0, rootLitterHeat: 0, meatBase: 0, dominance: 0, weakSlow: 0, sweptAttack: false, insectRate: 0, insectEff: 0.2, insectHalf: 10, insectDie: 0.001, insectDiff: 0.05, insectInit: 0.5, insectSeed: 0.02, insectMax: 3, insectCatchK: 2, insectRefuge: 0, insectSoil: 0, insectSoilKeep: 0, insectWater: 0, insectPulse: 0, insectPeriod: 6000, collide: 0, cWing: 0.4, flyMin: 0.4, flyCostMul: 2.5, flySpeed: 1.4, coverFrac: 0, coverSee: 1.5, thirstRate: 0, thirstCost: 2.0, learnRate: 0, learnNoise: 0.3, learnTrace: 0.9, cLearn: 0.002,
     senescence: 0, corpseDecay: 0.01, plantTempOpt: [18, 8, 28], plantTempWidth: 14,
     plantMin: 0.5, corpseMin: 1.0, offProfile: 0.4,
     meanTemp: 15, seasonAmp: 6, seasonPeriod: 1200, seasonGrowthAmp: 0.3,
@@ -83,3 +93,8 @@ export const STAGES: Record<number, Features> = {
   6: { brain: true, reproduce: true, attack: true, biomes: true, seasons: true, sexual: true },
   7: { brain: true, reproduce: true, attack: true, biomes: true, seasons: true, sexual: true },
 };
+
+// 🌱 땅속 벌레 스위치가 보내는 값. 검증 실험의 주 조건은 이 객체로 정의한다(화면 = 검증 조건). 사냥 규칙 포함
+export const ROOT_PRESET = { rootPot: 0.6, grazeRes: 3, insectCatchExp: 2, rootLitterHeat: 0, rootCouple: 0, cAttack: 0.2, atkRatio: 0.3 } as const;
+export const ROOT_OFF = { rootPot: 0, grazeRes: 0, insectCatchExp: 1, rootLitterHeat: 0, rootCouple: 0 } as const; // 끌 때(사냥 규칙은 사냥 체크박스가 따로 맡는다)
+export const insectsOn = (c: Config): boolean => c.insectRate > 0 || c.insectWater > 0 || c.rootPot > 0 || c.rootShare > 0; // 벌레 공급원이 하나라도 켜져 있나

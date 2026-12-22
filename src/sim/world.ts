@@ -1,4 +1,4 @@
-import { Config, defaultConfig } from './config';
+import { Config, defaultConfig, insectsOn } from './config';
 import {
   G, NIN, NIN_BASE, NH, NOUT, TAU, Traits, brainForward, compatProb, crossover, mutateStructure, founderBrain, founderGenome, presetGenome, GENE, genomeDistance, mutate, randomGenome,
 } from './genome';
@@ -21,7 +21,7 @@ export type Intervention =
   | ({ kind: 'terrain'; value: 0 | 1 | 2 } & Shape)
   | ({ kind: 'biome'; plant?: number; zone?: number } & Shape)
   | ({ kind: 'food'; delta: number } & Shape)
-  | { kind: 'global'; sun?: number; meanTemp?: number; seasonAmp?: number; seasonPeriod?: number; restartOnExtinction?: boolean; neat?: boolean; memory?: boolean; collide?: number; insects?: number; insectWater?: number; insectPulse?: number; insectMax?: number; insectDie?: number; cAttack?: number; atkRatio?: number }
+  | { kind: 'global'; sun?: number; meanTemp?: number; seasonAmp?: number; seasonPeriod?: number; restartOnExtinction?: boolean; neat?: boolean; memory?: boolean; collide?: number; insects?: number; insectWater?: number; insectPulse?: number; insectMax?: number; insectDie?: number; cAttack?: number; atkRatio?: number; rootPot?: number; rootCouple?: number; rootSat?: number; rootGate?: number; rootShare?: number; insectCatchExp?: number; grazeRes?: number; rootLitterHeat?: number }
   | ({ kind: 'meteor' } & Shape)
   | ({ kind: 'plague' } & Shape)
   | { kind: 'climate'; delta: number; duration: number };
@@ -84,6 +84,8 @@ export class World {
   thinkHook: ((ind: Ind, inp: Float64Array, out: Float64Array) => void) | null = null;
   corpseIn = 0; corpseDec = 0; corpseEat = new Float64Array(3); plantEat = new Float64Array(3); // 진단용(결과에 영향 없음): 사체로 들어온 양 / 분해로 토양에 간 양 / 먹힌 양(먹는 개체 식성 구간별) / 식물로 먹힌 양
   biteN = new Float64Array(4); biteAvail = new Float64Array(4); biteGain = new Float64Array(4); // 진단용(결과에 영향 없음): 몸집 구간별 먹기 횟수 / 먹이 양에 막힌 횟수 / 얻은 에너지
+  rootIns = 0; agGrow = 0; bgGrow = 0; eatenByCarn = 0; dgP = new Float64Array(3); dgC = new Float64Array(3); dgI = new Float64Array(3); killByClass = new Float64Array(9); // 진단: 식성 구간별 소화한 식물/사체/벌레, [공격자 구간*3+희생자 구간] 죽인 수
+  // 진단용(결과에 영향 없음): 뿌리 벌레 생산 누적 / 평지 지상 성장 누적 / 지하 생산 누적 / 고기 식성>0.5 공격자에게 죽은 수
   atkGain = new Float64Array(3); atkCost = new Float64Array(3); // 진단용(결과에 영향 없음): 공격자 식성 구간별로 얻은 에너지 / 낸 공격 노력 비용
   dmgByClass = new Float64Array(9); // 진단용(결과에 영향 없음): [공격자 식성 구간*3 + 피해자 식성 구간]에 쌓은 피해량. 구간: 고기 식성 <0.2 / <0.5 / 그 이상
   cumIn = 0; cumOut = 0; tickIn = 0; tickOut = 0;
@@ -172,7 +174,7 @@ export class World {
       if (t === T_PLAIN) this.plants[this.dom[i]][i] = cfg.pMax * cfg.initPlant;
       else if (t === T_WATER) this.plants[2][i] = cfg.pMax * cfg.initPlant; // 수초
     }
-    if (cfg.insectRate > 0 || cfg.insectWater > 0) for (let i = 0; i < n; i++) this.insects[i] = this.terrain[i] === T_PLAIN || (cfg.insectWater > 0 && this.terrain[i] === T_WATER) ? cfg.insectInit : 0; // 벌레 초기 분포(평지)
+    if (insectsOn(cfg)) for (let i = 0; i < n; i++) this.insects[i] = this.terrain[i] === T_PLAIN || (cfg.insectWater > 0 && this.terrain[i] === T_WATER) ? cfg.insectInit : 0; // 벌레 초기 분포(평지)
     if (cfg.coverFrac > 0) { // 수풀 패치: 노이즈 상위 coverFrac 비율의 평지 칸(옵션이 켜졌을 때만 난수를 더 쓴다)
       const nc = this.noiseField(9); const vals: number[] = [];
       for (let i = 0; i < n; i++) if (this.terrain[i] === T_PLAIN) vals.push(nc[i]);
@@ -316,7 +318,7 @@ export class World {
         }
         if (iv.memory !== undefined) cfg.features.memory = iv.memory;
         if (iv.collide !== undefined) cfg.collide = Math.max(0, Math.min(1, iv.collide));
-        if (iv.insects !== undefined) cfg.insectRate = Math.max(0, iv.insects); if (iv.insectWater !== undefined) cfg.insectWater = Math.max(0, iv.insectWater); if (iv.cAttack !== undefined) cfg.cAttack = Math.max(0, iv.cAttack); if (iv.atkRatio !== undefined) cfg.atkRatio = Math.max(0, iv.atkRatio); // 공격 물리 규칙(환경 규칙)
+        if (iv.insects !== undefined) cfg.insectRate = Math.max(0, iv.insects); if (iv.insectWater !== undefined) cfg.insectWater = Math.max(0, iv.insectWater); if (iv.cAttack !== undefined) cfg.cAttack = Math.max(0, iv.cAttack); if (iv.atkRatio !== undefined) cfg.atkRatio = Math.max(0, iv.atkRatio); if (iv.rootPot !== undefined) cfg.rootPot = Math.max(0, iv.rootPot); if (iv.rootShare !== undefined) cfg.rootShare = Math.min(0.9, Math.max(0, iv.rootShare)); if (iv.insectCatchExp !== undefined) cfg.insectCatchExp = Math.max(0.5, iv.insectCatchExp); if (iv.grazeRes !== undefined) cfg.grazeRes = Math.max(0, iv.grazeRes); if (iv.rootLitterHeat !== undefined) cfg.rootLitterHeat = iv.rootLitterHeat > 0 ? 1 : 0; if (iv.rootCouple !== undefined) cfg.rootCouple = iv.rootCouple > 0 ? 1 : 0; if (iv.rootSat !== undefined) cfg.rootSat = Math.max(0.1, iv.rootSat); if (iv.rootGate !== undefined) cfg.rootGate = Math.min(1, Math.max(0.01, iv.rootGate)); // 공격 물리 규칙(환경 규칙)
         if (iv.insectPulse !== undefined) cfg.insectPulse = Math.max(0, iv.insectPulse); if (iv.insectMax !== undefined) cfg.insectMax = Math.max(0.01, iv.insectMax); if (iv.insectDie !== undefined) cfg.insectDie = Math.min(1, Math.max(0, iv.insectDie)); // 벌레 성장률(환경 규칙): 켜면 식물에서 조금씩 생겨난다 // 몸 충돌(위치 규칙): 로그에 남아 재현된다
         break;
       case 'meteor':
@@ -458,7 +460,7 @@ export class World {
     const full = t.ang >= TAU - 1e-6, cosHalf = Math.cos(t.ang * 0.5);
     const ix = ind.x | 0, iy = ind.y | 0;
     const p0 = this.plants[0], p1 = this.plants[1], p2 = this.plants[2], corpse = this.corpse;
-    let fp = false, fc = false; const insOn = cfg.insectRate > 0 || cfg.insectWater > 0;
+    let fp = false, fc = false; const insOn = insectsOn(cfg);
     const Rm = R > t.smellR ? R : t.smellR; // 후각: 시야 밖(전방위)에서도 감지
     for (let k = 0; k < OFF_N; k++) {
       const d = OFF_D[k]; if (d > Rm) break;
@@ -823,14 +825,15 @@ export class World {
         this.corpse[this.cellOf(victim.x, victim.y)] += dmg - gain; // 소화 못한 몫은 사체로
         { const ca = t.diet[3] < 0.2 ? 0 : t.diet[3] < 0.5 ? 1 : 2; this.atkGain[ca] += gain; this.atkCost[ca] += cfg.cAttack * dmg + cfg.cAct * t.m075; }
         this.pay(ind, cfg.cAttack * dmg, 5); // 공격 노력(근육 열손실): 소화효율이 낮은 개체에겐 손해
-        if (victim.reserve <= 0) this.kill(victim, CAUSE.EATEN);
+        if (victim.reserve <= 0) { if (t.diet[3] > 0.5) this.eatenByCarn++; { const ka = t.diet[3] < 0.2 ? 0 : t.diet[3] < 0.5 ? 1 : 2, kv = victim.t.diet[3] < 0.2 ? 0 : victim.t.diet[3] < 0.5 ? 1 : 2; this.killByClass[ka * 3 + kv]++; } this.kill(victim, CAUSE.EATEN); }
         return;
       }
     }
     if (mode === 2) return; // 공격만: 바닥의 음식은 먹지 않는다
     // 바닥의 음식
     const c = this.cellOf(mx < 0 ? 0 : mx >= this.w ? this.w - 0.001 : mx, my < 0 ? 0 : my >= this.h ? this.h - 0.001 : my);
-    const a0 = this.plants[0][c], a1 = this.plants[1][c], a2 = this.plants[2][c], ac = this.corpse[c], ai = this.insects[c] * Math.min(1, cfg.insectCatchK * t.diet[3]) * (cfg.insectRefuge > 0 && this.cover[c] ? t.diet[3] : 1); // 잡을 수 있는 벌레만(고기 식성에 비례, 수풀 속은 한 번 더)
+    const gR = cfg.grazeRes, Pc = gR > 0 ? this.plants[0][c] + this.plants[1][c] + this.plants[2][c] : 0, kR = gR <= 0 ? 1 : Pc > gR ? (Pc - gR) / Pc : 0; // 뜯을 수 없는 밑동(칸당 grazeRes)
+    const a0 = this.plants[0][c] * kR, a1 = this.plants[1][c] * kR, a2 = this.plants[2][c] * kR, ac = this.corpse[c], ai = this.insects[c] * Math.min(1, cfg.insectCatchK * (cfg.insectCatchExp === 1 ? t.diet[3] : Math.pow(t.diet[3], cfg.insectCatchExp))) * (cfg.insectRefuge > 0 && this.cover[c] ? t.diet[3] : 1); // 잡을 수 있는 벌레만(고기 식성에 비례, 수풀 속은 한 번 더)
     const A = a0 + a1 + a2 + ac + ai;
     if (A <= 1e-9) return;
     let capMul = 1;
@@ -857,7 +860,7 @@ export class World {
     if (gain > room) { sc *= room / gain; gain = room; }
     const take = A * sc;
     this.plants[0][c] -= a0 * sc; this.plants[1][c] -= a1 * sc; this.plants[2][c] -= a2 * sc; this.corpse[c] -= ac * sc; this.insects[c] -= ai * sc;
-    { const ec = t.diet[3] < 0.2 ? 0 : t.diet[3] < 0.5 ? 1 : 2; this.corpseEat[ec] += ac * sc; this.insectEat[ec] += ai * sc; this.plantEat[ec] += (a0 + a1 + a2) * sc; }
+    { const ec = t.diet[3] < 0.2 ? 0 : t.diet[3] < 0.5 ? 1 : 2; this.corpseEat[ec] += ac * sc; this.insectEat[ec] += ai * sc; this.plantEat[ec] += (a0 + a1 + a2) * sc; this.dgP[ec] += (a0 * t.eff[0] + a1 * t.eff[1] + a2 * t.eff[2]) * sc; this.dgC[ec] += ac * t.eff[3] * sc; this.dgI[ec] += ai * t.eff[3] * sc; }
     { const sb = t.size < 0.8 ? 0 : t.size < 1.2 ? 1 : t.size < 1.7 ? 2 : 3; this.biteGain[sb] += gain; }
     ind.reserve += gain;
     this.soil[c] += take - gain; // 소화되지 않은 몫은 배설 → 토양
@@ -947,7 +950,7 @@ export class World {
     const resp = this.resp;
     const sl = cfg.soilLoss;
     let inflow = 0, soilOut = 0, insOut = 0;
-    const ir = cfg.insectRate, ie = cfg.insectEff, ihalf = cfg.insectHalf, idie = cfg.insectDie, iseed = cfg.insectSeed, imax = cfg.insectMax, isoil = cfg.insectSoil > 0, ikeep = cfg.insectSoilKeep, iw = cfg.insectWater * (cfg.insectPulse > 0 ? Math.max(0, 1 + cfg.insectPulse * Math.sin((2 * Math.PI * this.tick) / Math.max(1, cfg.insectPeriod))) : 1), iOn = ir > 0 || cfg.insectWater > 0, ins = this.insects;
+    const ir = cfg.insectRate, ie = cfg.insectEff, ihalf = cfg.insectHalf, idie = cfg.insectDie, iseed = cfg.insectSeed, imax = cfg.insectMax, isoil = cfg.insectSoil > 0, ikeep = cfg.insectSoilKeep, iw = cfg.insectWater * (cfg.insectPulse > 0 ? Math.max(0, 1 + cfg.insectPulse * Math.sin((2 * Math.PI * this.tick) / Math.max(1, cfg.insectPeriod))) : 1), iOn = insectsOn(cfg), ins = this.insects, rp = cfg.rootPot, rs = cfg.rootShare, re = cfg.rootEff, rmax = cfg.rootMax, rlh = cfg.rootLitterHeat > 0;
     for (let c = 0; c < n; c++) {
       // 사체 분해 → 토양
       const cp = corpse[c];
@@ -955,12 +958,14 @@ export class World {
       if (this.pathogen[c] > 0) { this.pathogen[c] *= pd; if (this.pathogen[c] < 0.01) this.pathogen[c] = 0; }
       const tr = this.terrain[c];
       if (tr === T_MOUNTAIN) continue;
+      let rootF = 0; // 이번 틱 이 칸의 뿌리 생산(같은 틱에 회전분)
       // 노화 → 토양
       const a0 = P0[c], a1 = P1[c], a2 = P2[c];
       const l0 = a0 * sen, l1 = a1 * sen, l2 = a2 * sen;
       let S = soil[c] + l0 + l1 + l2;
       let q0 = a0 - l0, q1 = a1 - l1, q2 = a2 - l2;
       const P = q0 + q1 + q2;
+      let gSun = 0; // 이번 틱 지상 성장의 햇빛 몫(rootCouple용)
       if (P < pMax) {
         const x = P / pMax;
         let dvf = 1;
@@ -979,9 +984,13 @@ export class World {
         let g = g0 + g1 + g2;
         const need = nu * g;
         if (need > S) { const k = S / need; g0 *= k; g1 *= k; g2 *= k; g *= k; }
-        q0 += g0; q1 += g1; q2 += g2;
-        S -= nu * g; inflow += (1 - nu) * g;
+        if (rs > 0 && tr === T_PLAIN) { const ks = 1 - rs; q0 += ks * g0; q1 += ks * g1; q2 += ks * g2; rootF += rs * g; } // 엄격 변형: 총생산 g 안에서 뿌리로(새 유입 없음)
+        else { q0 += g0; q1 += g1; q2 += g2; }
+        S -= nu * g; inflow += (1 - nu) * g; gSun = (1 - nu) * g;
+        if (tr === T_PLAIN) this.agGrow += rs > 0 ? (1 - rs) * g : g;
       } else if (this.devast[c] > 0) this.devast[c]--;
+      if (rp > 0 && tr === T_PLAIN) { const smax = sunBase * this.sunMul[c]; const r = cfg.rootCouple > 0 ? Math.max(0, Math.min(rp * smax, smax * Math.min(1, P / cfg.rootSat) - gSun)) : rp * sunBase * this.sunMul[c] * Math.min(1, P / (cfg.rootGate * pMax)); rootF += r; inflow += r; } // 추가 방식: 지상 밀도·토양과 무관, 잎이 거의 없을 때만 준다. 에너지는 햇빛
+      if (rootF > 0) this.bgGrow += rootF;
       if (sl > 0) { const lost = S * sl; S -= lost; soilOut += lost; }
       if (iOn) { // 벌레: 같은 칸 식물을 먹고 자란다(전환 효율 ie, 나머지는 열), 일부는 죽어서 토양으로
         const I = ins[c];
@@ -997,6 +1006,7 @@ export class World {
           }
         }
         if (iw > 0 && tr === T_WATER) { const gI = iw * sunBase * this.sunMul[c] * Math.max(0, 1 - ins[c] / imax); ins[c] += gI; inflow += gI; } // 수생 곤충: 물 칸의 유충이 햇빛(조류)으로 자란다(유입)
+        if (rootF > 0) { const cap = rootF * Math.max(0, 1 - ins[c] / rmax); ins[c] += re * cap; insOut += (1 - re) * cap; if (rlh) insOut += rootF - cap; else S += rootF - cap; this.rootIns += re * cap; } // 토양 벌레가 뿌리 회전분을 먹는다. 못 먹은 몫은 토양
         const dI = ins[c] * idie; ins[c] -= dI; S += dI;
       }
       P0[c] = q0; P1[c] = q1; P2[c] = q2; soil[c] = S;
